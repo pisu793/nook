@@ -1,0 +1,3290 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e9ebf1">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Nook">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="icon" href="icon-192.png">
+  <link rel="stylesheet" href="phone.css">
+  <title>Nook</title>
+  <script>
+    const THEMES = ['gray', 'yellow', 'milk', 'pink', 'sky', 'green'];
+    function readParams() {
+      const raw = location.hash.slice(1);
+      if (!raw.includes('=')) return { theme: raw };
+      return Object.fromEntries(new URLSearchParams(raw));
+    }
+    function applyTheme(t, dark) {
+      t = t || readParams().theme;
+      document.documentElement.dataset.theme = THEMES.includes(t) ? t : 'gray';
+      // ダークモード（アドレスの dark=1 か、本体からの知らせで決まる）
+      const dk = typeof dark === 'boolean' ? dark : readParams().dark === '1';
+      document.documentElement.dataset.mode = dk ? 'dark' : 'light';
+    }
+    applyTheme();
+  </script>
+  <link rel="stylesheet" href="themes.css">
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      padding: 22px 26px 26px;
+      background: var(--bg) radial-gradient(var(--dot) 1.5px, transparent 1.5px) 0 0 / 12px 12px;
+      color: var(--ink);
+      font-family: var(--font);
+      overflow-y: auto;
+    }
+    button, input, select { font-family: inherit; color: inherit; }
+    .wrap { max-width: 1180px; margin: 0 auto; padding-bottom: 120px; }
+
+    header { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; position: relative; flex-wrap: wrap; }
+    header .btn { white-space: nowrap; }
+    header .btn.hb { height: 36px; min-width: 140px; padding: 0 14px; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; line-height: 1; }
+    header .btn.hb b { font-weight: normal; font-size: 15px; }
+    header .btn.static { cursor: default; }
+    header .btn.static:active { transform: none; box-shadow: -2px 0 0 0 var(--frame), 2px 0 0 0 var(--frame), 0 -2px 0 0 var(--frame), 0 2px 0 0 var(--frame), 3px 3px 0 0 var(--shadow); }
+    .hdpop { position: absolute; right: 0; top: calc(100% + 10px); width: 360px; max-width: calc(100vw - 52px); max-height: 72vh; overflow-y: auto; z-index: 40; }
+    .hdpop h2 { margin: 0 0 10px; }
+    #shop-open.badge { position: relative; }
+    #shop-open.badge::after { content: ''; position: absolute; top: -3px; right: -3px; width: 8px; height: 8px; background: #d26a5c; box-shadow: 0 0 0 2px var(--panel); }
+    header h1 { margin: 0; font-size: 22px; letter-spacing: 2px; font-weight: normal; }
+    header .spacer { flex: 1; }
+    .pill { padding: 6px 14px; font-size: 14px; white-space: nowrap; }
+    .pill b { font-weight: normal; font-size: 17px; }
+
+    .main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 26px; align-items: start; }
+    .main.wide { grid-template-columns: minmax(0, 1fr) 640px; }
+    @media (max-width: 900px) { .main, .main.wide { grid-template-columns: 1fr; } }
+
+    /* 部屋 */
+    .stage { position: relative; padding: 0; line-height: 0; }
+    #room {
+      width: 100%;
+      aspect-ratio: 150 / 98;
+      image-rendering: pixelated;
+      display: block;
+      cursor: pointer;
+    }
+    .talk {
+      display: flex; gap: 12px; align-items: center;
+      padding: 10px 14px 10px 10px;
+      line-height: 1.7;
+      border-top: 4px solid var(--frame);
+      background: var(--panel);
+      min-height: 92px;
+    }
+    .talk .line { transition: opacity .4s steps(3); font-size: 15px; }
+    .talk:not(.show) .line { opacity: .45; }
+    #face { width: 72px; height: 72px; image-rendering: pixelated; flex: none; background: var(--soft); }
+    .talk .who { font-size: 12px; color: var(--muted); }
+
+    /* 右のパネル */
+    .side { display: flex; flex-direction: column; gap: 22px; }
+    .card { padding: 14px 16px 16px; }
+    .card h2 { margin: 0 0 10px; font-size: 13px; font-weight: normal; }
+    .muted { color: var(--muted); font-size: 12px; }
+
+    .seg { display: flex; gap: 8px; margin-bottom: 12px; }
+    .seg button {
+      flex: 1; padding: 5px 0; border: none; cursor: pointer; font-size: 13px;
+      background: var(--soft);
+      box-shadow: 0 0 0 2px var(--frame);
+    }
+    .seg button.on { background: var(--accent); color: #fff; box-shadow: 0 0 0 2px var(--chip-edge); }
+    .seg button:disabled { opacity: .5; cursor: default; }
+
+    .time { font-size: 54px; text-align: center; letter-spacing: 3px; font-variant-numeric: tabular-nums; text-shadow: 3px 3px 0 var(--frame); line-height: 1.2; }
+    .phase { text-align: center; font-size: 13px; color: var(--muted); margin-bottom: 10px; min-height: 18px; }
+    .pomos { text-align: center; letter-spacing: 4px; font-size: 13px; min-height: 20px; margin-bottom: 8px; }
+    .btns { display: flex; gap: 10px; justify-content: center; }
+    .btn {
+      padding: 7px 16px; border: none; cursor: pointer; font-size: 14px;
+      background: var(--panel);
+      box-shadow: -2px 0 0 0 var(--frame), 2px 0 0 0 var(--frame), 0 -2px 0 0 var(--frame), 0 2px 0 0 var(--frame), 3px 3px 0 0 var(--shadow);
+    }
+    .btn:active { transform: translate(2px, 2px); box-shadow: -2px 0 0 0 var(--frame), 2px 0 0 0 var(--frame), 0 -2px 0 0 var(--frame), 0 2px 0 0 var(--frame); }
+    .btn.main-btn { background: var(--accent); color: #fff; }
+    .btn:disabled { opacity: .45; cursor: default; }
+    .set-row { display: flex; gap: 6px; justify-content: center; margin-top: 14px; font-size: 12px; color: var(--muted); align-items: center; white-space: nowrap; flex-wrap: wrap; }
+    .set-row label { display: flex; align-items: center; gap: 4px; }
+    .set-row input { width: 44px; padding: 2px 4px; border: none; background: var(--soft); box-shadow: 0 0 0 2px var(--frame); text-align: center; }
+
+    .snd { display: grid; grid-template-columns: 26px 64px 1fr; align-items: center; gap: 6px 8px; font-size: 13px; }
+    .snd input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); }
+    .snd input[type=range] { width: 100%; accent-color: var(--accent); }
+
+    .tasklist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 210px; overflow-y: auto; }
+    .tasklist li { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.5; }
+    .tasklist input { margin-top: 3px; accent-color: var(--accent); }
+    .tasklist .due { display: block; font-size: 11px; color: var(--muted); }
+    .tasklist .soon .due { color: #d26a5c; }
+    .linkbtn { margin-top: 10px; border: none; background: none; padding: 0; cursor: pointer; font-size: 12px; color: var(--muted); text-decoration: underline; }
+
+    .shop { display: flex; flex-direction: column; gap: 10px; }
+    .pane { display: flex; flex-direction: column; gap: 22px; }
+    .fold > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+    .fold > summary::-webkit-details-marker { display: none; }
+    .fold > summary::before { content: '▸'; color: var(--muted); font-size: 11px; width: 10px; }
+    .fold[open] > summary::before { content: '▾'; }
+    .fold > summary h2 { margin: 0; }
+    .fold > summary .muted { margin-left: auto; font-size: 11px; }
+    .fold[open] > summary { margin-bottom: 10px; }
+    .fold.small { margin-top: 12px; text-align: center; }
+    .fold.small > summary { justify-content: center; font-size: 12px; }
+    .fold.small[open] > summary { margin-bottom: 0; }
+    .subfold > summary { list-style: none; cursor: pointer; font-size: 12px; color: var(--muted); padding: 4px 0; }
+    .subfold > summary::-webkit-details-marker { display: none; }
+    .subfold > summary::before { content: '▸ '; }
+    .subfold[open] > summary::before { content: '▾ '; }
+    .subfold > div { display: flex; flex-direction: column; gap: 10px; padding: 4px 0 8px; }
+    .sumwrap { position: fixed; inset: 0; background: rgba(40, 30, 20, .45); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 20px; }
+    .sumwrap[hidden] { display: none; }
+    .sumbox { display: flex; gap: 26px; align-items: center; padding: 22px 26px; width: min(760px, 100%); max-height: 100%; overflow-y: auto; }
+    .sumgirl { width: 144px; image-rendering: pixelated; flex: none; align-self: center; }
+    .setbox { width: min(560px, 100%); }
+    .setsec { margin-top: 14px; }
+    .setsec h3 { margin: 0 0 8px; }
+    @media (max-width: 640px) { .sumgirl { display: none; } }
+    .sumbody { flex: 1; min-width: 0; }
+    .sumbody h2 { margin: 0; font-size: 17px; font-weight: normal; }
+    .sumbody h3 { margin: 14px 0 6px; font-size: 13px; font-weight: normal; color: var(--muted); }
+    .sumline { margin: 10px 0 0; padding: 8px 12px; background: var(--soft); font-size: 14px; line-height: 1.7; }
+    .sumgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .sumgrid ul { list-style: none; margin: 0; padding: 0; font-size: 13px; line-height: 1.8; }
+    .bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; align-items: end; height: 110px; }
+    .bars .b { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; font-size: 11px; color: var(--muted); }
+    .bars .bar { width: 70%; background: var(--accent); box-shadow: 0 0 0 2px var(--frame); min-height: 2px; }
+    .bars .b.today .bar { background: var(--chip, var(--accent)); }
+    .bars .v { font-size: 10px; margin-bottom: 2px; }
+    .memolinks { display: flex; flex-direction: column; gap: 4px; margin: 0 0 10px; font-size: 12px; }
+    .memolinks a { color: var(--accent); word-break: break-all; }
+    .pane[hidden] { display: none; }
+    .modes { display: grid; grid-template-columns: .9fr .9fr 1.25fr 1.25fr; padding: 0; overflow: hidden; }
+    .modes button { border: none; background: var(--panel); padding: 9px 0; cursor: pointer; font-size: 12px; white-space: nowrap; }
+    .modes button + button { border-left: 2px solid var(--frame); }
+    .modes button.on { background: var(--accent); color: #fff; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .row-between h2 { margin: 0; }
+    .btn.small { padding: 3px 10px; font-size: 12px; }
+    .field {
+      width: 100%; border: none; padding: 6px 8px; margin-top: 10px; font-size: 13px;
+      background: var(--soft); box-shadow: 0 0 0 2px var(--frame); outline: none; resize: vertical; line-height: 1.6;
+    }
+    .field:focus { box-shadow: 0 0 0 2px var(--accent); }
+    .field.title { font-size: 15px; margin-top: 0; }
+    textarea.field { margin-bottom: 10px; }
+    .memolist { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 300px; overflow-y: auto; }
+    .memolist li { padding: 6px 8px; cursor: pointer; background: var(--soft); font-size: 13px; line-height: 1.5; }
+    .memolist li.on { background: var(--accent); color: #fff; }
+    .memolist li.on .muted { color: #fff; }
+    .memolist .pv { display: block; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cal-head { margin-bottom: 8px; font-size: 14px; }
+    .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+    .cal .wd { text-align: center; font-size: 11px; color: var(--muted); }
+    .cal .d { position: relative; min-height: 40px; padding: 2px 3px; font-size: 11px; background: var(--soft); cursor: pointer; border: none; text-align: left; }
+    .cal .d.out { opacity: .35; }
+    .cal .d.off { background: repeating-linear-gradient(45deg, var(--soft) 0 3px, transparent 3px 6px); }
+    .cal .d.today { box-shadow: inset 0 0 0 2px var(--accent); }
+    .cal .d.sel { background: var(--accent); color: #fff; }
+    .cal .d .dots { position: absolute; left: 3px; bottom: 3px; display: flex; gap: 2px; }
+    .cal .d .mood { position: absolute; right: 2px; top: 1px; font-size: 10px; }
+    .dot { display: inline-block; width: 5px; height: 5px; vertical-align: middle; }
+    .dot.ev { background: var(--accent); } .dot.due { background: #d26a5c; } .dot.cls { background: #8aa37a; }
+    .legend { margin: 8px 0 0; display: flex; gap: 6px; align-items: center; }
+    .legend .dot { margin-left: 4px; }
+    .tt { display: grid; grid-template-columns: 34px repeat(var(--days, 6), 1fr); gap: 3px; font-size: 11px; }
+    .tt .h { text-align: center; color: var(--muted); font-size: 11px; padding: 2px 0; }
+    .tt .p { color: var(--muted); font-size: 10px; text-align: center; line-height: 1.2; padding-top: 4px; }
+    .tt .c { min-height: 48px; background: var(--soft); border: none; padding: 3px 4px; cursor: pointer; text-align: left; line-height: 1.3; overflow: hidden; overflow-wrap: anywhere; font-size: 11px; }
+    .tt .c.has { background: var(--panel); box-shadow: inset 0 0 0 2px var(--accent); }
+    .tt .c .rm { display: block; color: var(--muted); font-size: 9px; margin-top: 1px; }
+    .tt .c.online { background: transparent; box-shadow: inset 0 0 0 2px var(--frame); color: var(--muted); border: none; outline: 2px dashed var(--frame); outline-offset: -2px; }
+    .tt .c.now { background: var(--accent); color: #fff; }
+    .tt .c.now .rm { color: #fff; }
+    .ttedit { margin-top: 10px; }
+    .clspanel { margin-top: 12px; padding-top: 10px; border-top: 2px dashed var(--frame); font-size: 13px; }
+    .clsbtns { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+    .drop { border: 2px dashed var(--frame); padding: 12px; text-align: center; font-size: 12px; color: var(--muted); }
+    .drop.over { border-color: var(--accent); background: var(--soft); color: var(--ink); }
+    .files { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 260px; overflow-y: auto; }
+    .files li { display: flex; gap: 8px; align-items: center; padding: 4px 6px; cursor: pointer; background: var(--soft); font-size: 12px; }
+    .files li:hover { background: var(--panel); box-shadow: inset 0 0 0 2px var(--accent); }
+    .files .fn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .files .fd { color: var(--muted); font-size: 11px; flex: none; }
+    .rootrow { display: flex !important; gap: 6px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+    .rootrow code { font-size: 11px; word-break: break-all; flex: 1; min-width: 120px; }
+    .daylist li.click { cursor: pointer; }
+    .periods { margin-top: 8px; font-size: 12px; }
+    .periods summary { cursor: pointer; }
+    .periods div div { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+    .periods input { width: auto; margin: 0; padding: 2px 4px; }
+    .daylist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+    .daylist li { display: flex; gap: 8px; align-items: baseline; }
+    .daylist .tm { color: var(--muted); font-size: 12px; min-width: 42px; }
+    .daylist .x { margin-left: auto; border: none; background: none; cursor: pointer; color: var(--muted); }
+    .daylist .kind { font-size: 11px; }
+    .addev { display: grid; grid-template-columns: 88px 1fr auto; gap: 6px; align-items: end; margin-top: 4px; }
+    .addev .btn { margin-bottom: 2px; }
+    .moods { display: flex; gap: 6px; justify-content: center; margin: 4px 0 0; }
+    .moods { gap: 4px; }
+    .moods button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; border: none; background: none; cursor: pointer; padding: 6px 0 4px; }
+    .moods button:hover { opacity: 1; }
+    .moods .mi { font-size: 26px; line-height: 1; }
+    .moods .ml { font-size: 10px; color: var(--muted); white-space: nowrap; }
+    .moods button.on { opacity: 1; background: var(--soft); box-shadow: 0 0 0 2px var(--accent); }
+    .moods button.on .ml { color: var(--ink); }
+    .auto { list-style: none; margin: 0; padding: 0; font-size: 12px; color: var(--muted); line-height: 1.7; }
+    .addwork { display: grid; grid-template-columns: 1fr 86px auto; gap: 6px; align-items: end; }
+    .addwork .btn { margin-bottom: 2px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+    .chips button { border: none; cursor: pointer; font-size: 11px; padding: 2px 8px; background: var(--soft); box-shadow: 0 0 0 2px var(--frame); }
+    .chips button.on { background: var(--accent); color: #fff; }
+    .works { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 420px; overflow-y: auto; }
+    .works li { background: var(--soft); padding: 6px 8px; font-size: 13px; line-height: 1.5; }
+    .works .top { display: flex; gap: 6px; align-items: center; }
+    .works .tt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+    .works .stars button { border: none; background: none; padding: 0 1px; cursor: pointer; font-size: 14px; color: var(--accent); line-height: 1; }
+    .works .meta { display: flex; gap: 6px; align-items: center; margin-top: 4px; font-size: 11px; color: var(--muted); }
+    .works .meta select { font-size: 11px; padding: 1px 2px; border: none; background: var(--panel); box-shadow: 0 0 0 1px var(--frame); }
+    .works .meta .x { margin-left: auto; border: none; background: none; cursor: pointer; color: var(--muted); }
+    .works textarea { margin-top: 6px; font-size: 12px; }
+    .cal .d .ann { position: absolute; right: 2px; bottom: 1px; font-size: 10px; }
+    .diarybox { margin-top: 14px; padding-top: 10px; border-top: 2px dashed var(--frame); }
+    .diarybox h3 { margin: 0 0 4px; font-size: 13px; font-weight: normal; }
+    .dylist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 320px; overflow-y: auto; font-size: 13px; }
+    .dylist li { cursor: pointer; line-height: 1.5; }
+    .dylist .dt { color: var(--muted); font-size: 11px; }
+    .item { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+    .item .ico { width: 30px; text-align: center; font-size: 18px; }
+    .item .nm { flex: 1; line-height: 1.4; }
+    .item .btn { padding: 4px 10px; font-size: 12px; }
+    /* 目標 */
+    .lbl { display: block; font-size: 12px; color: var(--muted); margin-top: 10px; }
+    .lbl .field { margin-top: 4px; }
+    .card h3.mini, #gd-body h3.mini { margin: 14px 0 6px; font-size: 12px; font-weight: normal; color: var(--muted); }
+    .countdown { display: flex; align-items: baseline; gap: 10px; margin: 4px 0 10px; }
+    .countdown b { font-size: 28px; font-weight: normal; text-shadow: 2px 2px 0 var(--frame); }
+    .countdown span { font-size: 12px; color: var(--muted); }
+    .gbar { height: 10px; background: var(--soft); box-shadow: 0 0 0 2px var(--frame); }
+    .gbar div { height: 100%; background: var(--accent); width: 0; transition: width .4s steps(6); }
+    .replan { margin-top: 12px; padding: 10px 12px; background: var(--soft); font-size: 13px; line-height: 1.7; }
+    .replan .btns, .gtools .btns { justify-content: flex-start; margin-top: 8px; flex-wrap: wrap; }
+    .gtools { margin-top: 12px; padding-top: 10px; border-top: 2px dashed var(--frame); }
+    .gtools .rootrow input { width: auto; margin: 0; padding: 2px 4px; }
+    .tasklist li.done > div { text-decoration: line-through; opacity: .55; }
+    .tasklist .go { margin-left: auto; border: none; background: none; cursor: pointer; color: var(--muted); font-size: 12px; padding: 0 2px; }
+    .tasklist .go:hover { color: var(--accent); }
+    .wk { margin-top: 10px; }
+    .wk .wkh { font-size: 12px; color: var(--muted); margin-bottom: 4px; display: flex; justify-content: space-between; }
+    .wk textarea { margin-top: 0; font-size: 12px; }
+    .wk .kept { list-style: none; font-size: 12px; color: var(--muted); margin: 0 0 4px; padding: 0; }
+    .wkline { font-size: 12px; margin-bottom: 8px; }
+    .wkline b { font-weight: normal; color: var(--muted); }
+    .wkline.now b { color: var(--accent); }
+    .wkline ul { list-style: none; margin: 2px 0 0; padding: 0; line-height: 1.6; }
+    #gb-all { max-height: 280px; overflow-y: auto; }
+    .amap { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+    .amap div { padding: 6px 8px; font-size: 12px; line-height: 1.4; box-shadow: 0 0 0 2px var(--frame); background: var(--soft); }
+    .amap .s { display: block; font-size: 10px; opacity: .8; }
+    .amap .lv0 { background: transparent; color: var(--muted); }
+    .amap .lv1 { background: color-mix(in srgb, var(--accent) 18%, var(--soft)); }
+    .amap .lv2 { background: color-mix(in srgb, var(--accent) 42%, var(--soft)); }
+    .amap .lv3 { background: color-mix(in srgb, var(--accent) 70%, var(--soft)); color: #fff; }
+    .amap .lv4 { background: var(--accent); color: #fff; }
+    .rv { margin: 10px 0; padding: 10px 12px; background: var(--soft); font-size: 13px; line-height: 1.7; }
+    .rv .q, .rv .a { white-space: pre-wrap; word-break: break-word; max-height: 260px; overflow-y: auto; }
+    .rv .a { margin-top: 8px; padding-top: 8px; border-top: 2px dashed var(--frame); }
+    .rv .btns { margin-top: 10px; flex-wrap: wrap; }
+    .rv a { color: var(--accent); font-size: 12px; }
+    .item.locked { opacity: .7; }
+    #sum-goal ul, .weekly ul { list-style: none; margin: 0; padding: 0; font-size: 13px; line-height: 1.8; }
+    .weekly { margin-top: 12px; padding: 10px 12px; background: var(--soft); }
+    .weekly h3:first-child { margin-top: 0; }
+    .weekly textarea { margin-bottom: 0; background: var(--panel); }
+    .chatway { margin-top: 10px; font-size: 12px; color: var(--muted); }
+    .chatway .linkbtn { color: var(--accent); }
+    .steps { margin: 4px 0 4px; padding-left: 20px; font-size: 13px; line-height: 2; }
+    .dyrow { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+  </style>
+  <script src="pixicons.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🏠 Nook</h1>
+    <span class="spacer"></span>
+    <button class="btn hb" id="sum-open">🌙 まとめ</button>
+    <span class="btn hb static">今日 <b id="today-min">0</b> 分</span>
+    <button class="btn hb" id="shop-open" title="ごほうびショップ">🪙 <b id="points">0</b> ポイント</button>
+    <button class="btn hb" id="set-open" title="Nookの設定">⚙ 設定</button>
+    <!-- ショップ -->
+    <section class="card px hdpop" id="pop-shop" hidden>
+      <div class="row-between"><h2>🛍 ごほうびショップ</h2><span class="muted" id="shop-sum"></span></div>
+      <div class="shop" id="shop"></div>
+      <p class="muted" style="margin:10px 0 0">1分勉強すると1ポイント、ポモドーロを1回やりきるとボーナスで5ポイント</p>
+    </section>
+  </header>
+
+  <div class="main">
+    <div class="stage px">
+      <canvas id="room" width="150" height="98" title="クリックで声をかける"></canvas>
+      <div class="talk" id="talk">
+        <canvas id="face" width="80" height="80"></canvas>
+        <div>
+          <div class="who">あの子</div>
+          <div class="line" id="line"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="side">
+      <nav class="modes px-sm" id="modes">
+        <button data-mode="study" class="on">📚 勉強</button>
+        <button data-mode="goal">🎯 目標</button>
+        <button data-mode="plan">🗓 予定・日記</button>
+        <button data-mode="memo">📝 メモ・ログ</button>
+      </nav>
+
+      <div class="pane" data-pane="study">
+      <!-- タイマー -->
+      <section class="card px">
+        <div class="seg">
+          <button id="m-pomo" class="on">🍅 ポモドーロ</button>
+          <button id="m-sw">⏱ ストップウォッチ</button>
+        </div>
+        <div class="time" id="time">25:00</div>
+        <div class="phase" id="phase">集中する時間</div>
+        <div class="pomos" id="pomos"></div>
+        <div class="btns">
+          <button class="btn main-btn" id="start">スタート</button>
+          <button class="btn" id="reset">リセット</button>
+          <button class="btn" id="skip" title="休憩をとばす">スキップ</button>
+        </div>
+        <details class="fold small" id="pomo-fold">
+        <summary class="muted">⏱ 時間をかえる</summary>
+        <div class="set-row" id="pomo-set">
+          <label>集中<input id="s-focus" type="number" min="1" max="120">分</label>
+          <label>休憩<input id="s-short" type="number" min="1" max="60">分</label>
+          <label>長め<input id="s-long" type="number" min="1" max="60">分</label>
+        </div>
+        </details>
+      </section>
+      <!-- 目標（いまの期間） -->
+      <section class="card px" id="goal-today-card" hidden>
+        <div class="row-between"><h2>🎯 いまの目標</h2><span class="muted" id="gt-count"></span></div>
+        <p class="muted" id="gt-range" style="margin:-4px 0 8px"></p>
+        <ul class="tasklist" id="gt-list"></ul>
+        <p class="muted" id="gt-none" hidden></p>
+        <p class="muted" id="gt-focus" hidden style="margin:8px 0 0"></p>
+        <button class="btn small" id="gt-review" hidden style="margin-top:10px">🔁 今日の復習</button>
+      </section>
+      </div>
+
+      <!-- 目標 -->
+      <div class="pane" data-pane="goal" hidden>
+        <section class="card px" id="g-new">
+          <h2>🎯 目標をきめる</h2>
+          <input id="gn-title" class="field" placeholder="目標（例：基本情報技術者試験に合格）">
+          <label class="lbl">試験日・しめきり
+            <select id="gn-when" class="field">
+              <option value="exact">日にちが決まってる</option>
+              <option value="rough">まだ決まってない（だいたいの時期）</option>
+            </select>
+          </label>
+          <input id="gn-date" type="date" class="field">
+          <select id="gn-month" class="field" hidden></select>
+          <p class="muted" id="gn-rough-note" hidden style="margin:6px 0 0;line-height:1.6">その月に入るころには仕上がるように計画するよ。日にちが決まったら、あとから入れられるよ</p>
+          <label class="lbl">どのくらいの期間ごとに区切る？
+            <select id="gn-span" class="field">
+              <option value="3">3日ごと</option><option value="4">4日ごと</option><option value="5">5日ごと</option>
+              <option value="7" selected>1週間ごと（月曜はじまり）</option>
+            </select>
+          </label>
+          <label class="lbl">1日にできそうな時間
+            <select id="gn-min" class="field">
+              <option value="30">30分くらい</option><option value="60" selected>1時間くらい</option><option value="90">1時間半くらい</option>
+              <option value="120">2時間くらい</option><option value="180">3時間くらい</option>
+            </select>
+          </label>
+          <input id="gn-areas" class="field" placeholder="分野（「、」で区切る・空ならAIが考えるよ）">
+          <textarea id="gn-note" class="field" rows="2" placeholder="AIへのメモ（使う教材、苦手なところ、忙しい時期など）"></textarea>
+          <div class="btns"><button class="btn main-btn aibtn" id="gn-ai">✨ AIに計画をつくる</button><button class="btn aibtn" id="gn-manual">自分でつくる</button></div>
+          <div class="chatway">APIキーがなくても大丈夫 → <button class="linkbtn" id="gn-chat" style="margin:0">💬 Claudeのチャットで計画をつくる</button></div>
+          <p class="muted" id="gn-status" style="margin:10px 0 0;white-space:pre-line"></p>
+        </section>
+
+        <section class="card px" id="g-paste" hidden>
+          <div class="row-between"><h2>💬 Claudeのチャットで計画をつくる</h2><button class="btn small" id="gp-cancel">やめる</button></div>
+          <ol class="steps">
+            <li>おねがいの文章をコピーしたよ。<button class="linkbtn" id="gp-copy" style="margin:0">もう一回コピー</button></li>
+            <li><button class="btn small main-btn" id="gp-open">Claudeを開く</button> で新しいチャットに貼りつけて、送ってね</li>
+            <li>返ってきた返事を<b>ぜんぶ</b>コピーして、下に貼ってね</li>
+          </ol>
+          <textarea id="gp-text" class="field" rows="5" placeholder="Claudeの返事をここに貼る"></textarea>
+          <div class="btns"><button class="btn main-btn" id="gp-load">読みこむ</button></div>
+          <p class="muted" id="gp-status" style="margin:8px 0 0"></p>
+          <details class="subfold" style="margin-top:6px"><summary>おねがいの文章を見る</summary><textarea id="gp-prompt" class="field" rows="6" readonly style="font-size:11px"></textarea></details>
+        </section>
+
+        <section class="card px" id="g-draft" hidden>
+          <div class="row-between"><h2>✏️ 計画の下書き</h2><span class="muted" id="gd-sub"></span></div>
+          <p class="muted" style="margin:0">気になるところを直してから「この計画で決定」を押してね</p>
+          <div id="gd-body"></div>
+          <div class="btns" style="margin-top:14px"><button class="btn main-btn" id="gd-ok">この計画で決定</button><button class="btn" id="gd-cancel">やめる</button></div>
+        </section>
+
+        <section class="card px" id="g-board" hidden>
+          <div class="row-between"><h2 id="gb-title"></h2><button class="btn small" id="gb-menu" title="目標の設定">⚙</button></div>
+          <div class="countdown"><b id="gb-days"></b><span id="gb-date"></span></div>
+          <div class="replan" id="gb-fix" hidden style="margin:0 0 10px">
+            📌 試験日が決まったら入れてね
+            <div class="rootrow" style="margin-top:6px"><input type="date" id="gb-fixdate" class="field" style="width:auto;margin:0;padding:2px 4px"><button class="btn small main-btn" id="gb-fixbtn">決まった！</button></div>
+          </div>
+          <div class="gbar"><div id="gb-prog"></div></div>
+          <p class="muted" id="gb-progtxt" style="margin:6px 0 0"></p>
+          <div class="replan" id="gb-replan" hidden>
+            計画、ちょっと遅れてるみたい。ちょっと引き直す？
+            <div class="btns">
+              <button class="btn small main-btn aibtn" id="gb-re-ai">✨ AIで引き直す</button>
+              <button class="btn small aibtn" id="gb-re-self">✏️ 自分で直す</button>
+              <button class="btn small" id="gb-re-chat">💬 チャットで引き直す</button>
+              <button class="btn small" id="gb-re-no">このままで</button>
+            </div>
+          </div>
+          <p class="muted" id="gb-status" style="margin:6px 0 0"></p>
+          <h3 class="mini">今月のテーマ</h3>
+          <p id="gb-month" style="margin:0;font-size:13px"></p>
+          <h3 class="mini" id="gb-week-h">いまの期間</h3>
+          <ul class="tasklist" id="gb-week"></ul>
+          <details class="subfold" style="margin-top:10px"><summary>計画ぜんぶ</summary><div id="gb-all"></div></details>
+          <div class="gtools" id="gb-tools" hidden>
+            <div class="btns">
+              <button class="btn small aibtn" id="gb-edit">✏️ 計画を手直し</button>
+              <button class="btn small aibtn" id="gb-ai">✨ AIで引き直す</button>
+              <button class="btn small" id="gb-chat">💬 チャットで引き直す</button>
+            </div>
+            <div class="rootrow"><span class="muted">🗓 試験日をかえる</span><input type="date" id="gb-newdate" class="field"><button class="btn small" id="gb-datebtn">かえる</button></div>
+            <div class="btns">
+              <button class="btn small main-btn" id="gb-pass">🎉 合格した！（達成した！）</button>
+              <button class="btn small" id="gb-end">🏁 目標をおわりにする</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="card px" id="g-stats" hidden>
+          <h2>📊 進み具合</h2>
+          <h3 class="mini" style="margin-top:0">1週間ごとの勉強時間</h3>
+          <div class="bars" id="gs-bars"></div>
+          <p class="muted" id="gs-target" style="margin:6px 0 0"></p>
+          <h3 class="mini">わかってる度</h3>
+          <div class="amap" id="gs-map"></div>
+          <p class="muted" style="margin:8px 0 0">まちがいノートの復習で○が多い分野ほど、色が濃くなるよ</p>
+        </section>
+
+        <section class="card px" id="g-mist">
+          <div class="row-between"><h2>❌ まちがいノート</h2><span class="muted" id="gm-count"></span></div>
+          <button class="btn main-btn" id="gm-start" hidden style="margin-top:4px"></button>
+          <p class="muted" id="gm-nodue" style="margin:4px 0 0;line-height:1.6"></p>
+          <div class="rv" id="gm-review" hidden>
+            <div class="row-between"><span class="muted" id="gm-rv-area"></span><span class="muted" id="gm-rv-pos"></span></div>
+            <div class="q" id="gm-rv-q"></div>
+            <div class="a" id="gm-rv-a" hidden></div>
+            <div class="btns">
+              <button class="btn small main-btn" id="gm-rv-show">答えを見る</button>
+              <button class="btn small main-btn" id="gm-rv-ok" hidden>○ できた</button>
+              <button class="btn small" id="gm-rv-ng" hidden>× まだ</button>
+              <button class="btn small" id="gm-rv-quit">中断</button>
+            </div>
+            <a id="gm-rv-src" target="_blank" hidden>🔗 もとのページ</a>
+          </div>
+          <details class="fold" id="gm-add-fold" style="margin-top:12px">
+            <summary><span style="font-size:12px;color:var(--muted)">＋ 問題を入れる</span></summary>
+            <textarea id="gm-q" class="field" rows="3" placeholder="問題（まちがえたところ）"></textarea>
+            <textarea id="gm-a" class="field" rows="2" placeholder="答え・ポイント"></textarea>
+            <select id="gm-area" class="field" style="margin-top:0"></select>
+            <div class="btns" style="margin-top:10px">
+              <button class="btn small main-btn" id="gm-save">入れる</button>
+              <button class="btn small" id="gm-cancel" hidden>やめる</button>
+              <button class="btn small" id="gm-del" hidden>けす</button>
+            </div>
+          </details>
+          <details class="subfold" id="gm-list-fold" style="margin-top:8px"><summary>問題の一覧（クリックで直す）</summary><ul class="memolist" id="gm-list" style="margin:0"></ul></details>
+        </section>
+      </div>
+
+      <!-- メモ -->
+      <div class="pane" data-pane="memo" hidden>
+        <div class="seg" style="margin:0">
+          <button id="mm-memo" class="on">📝 メモ</button>
+          <button id="mm-tasks">✅ やること</button>
+          <button id="mm-works">📖 作品ログ</button>
+        </div>
+        <!-- 課題 -->
+        <section class="card px" id="tasks-card" hidden>
+          <h2>✅ やること</h2>
+          <ul class="tasklist" id="tasklist" style="max-height:none"></ul>
+          <p class="muted" id="notask" hidden>いまは、やることはないみたい</p>
+          <button class="linkbtn" id="open-tasks">課題メモを開く</button>
+        </section>
+        <section class="card px" id="memo-list-card">
+          <div class="row-between">
+            <h2>📝 メモ</h2>
+            <button class="btn small" id="memo-new">＋ 新しいメモ</button>
+          </div>
+          <input id="memo-search" class="field" placeholder="🔍 メモをさがす">
+          <ul class="memolist" id="memolist"></ul>
+          <p class="muted" id="nomemo" hidden>まだメモはないよ</p>
+        </section>
+        <section class="card px" id="works-card" hidden>
+          <div class="row-between"><h2>📖 作品ログ</h2><span class="muted" id="works-count"></span></div>
+          <div class="addwork">
+            <input id="w-title" class="field" placeholder="作品の名前">
+            <select id="w-kind" class="field"></select>
+            <button class="btn small" id="w-add">追加</button>
+          </div>
+          <div class="chips" id="w-filter"></div>
+          <ul class="works" id="works"></ul>
+          <p class="muted" id="noworks" hidden>読んだ本や、観た映画・アニメを入れてみてね</p>
+        </section>
+        <section class="card px" id="memo-editor" hidden>
+          <input id="memo-title" class="field title" placeholder="タイトル">
+          <textarea id="memo-body" class="field" rows="9" placeholder="ここに書いてね"></textarea>
+          <div class="memolinks" id="memo-links"></div>
+          <div class="row-between">
+            <span class="muted" id="memo-saved"></span>
+            <span>
+              <button class="btn small" id="memo-mist" title="このメモを、まちがいノートの問題にする">❌ まちがいノートへ</button>
+              <button class="btn small" id="memo-pin">📌 ピン</button>
+              <button class="btn small" id="memo-del">けす</button>
+            </span>
+          </div>
+        </section>
+      </div>
+
+      <!-- 予定 -->
+      <div class="pane" data-pane="plan" hidden>
+        <section class="card px">
+          <div class="seg">
+            <button id="p-cal" class="on">カレンダー</button>
+            <button id="p-tt">時間割</button>
+          </div>
+          <div id="cal-box">
+            <div class="row-between cal-head">
+              <button class="btn small" id="cal-prev">◀</button>
+              <span id="cal-title"></span>
+              <button class="btn small" id="cal-next">▶</button>
+            </div>
+            <div class="cal" id="cal"></div>
+            <p class="muted legend"><i class="dot ev"></i>予定 <i class="dot due"></i>締め切り <i class="dot cls"></i>授業がある日</p>
+          </div>
+          <div id="tt-box" hidden>
+            <div class="tt" id="tt"></div>
+            <p class="muted" style="margin:8px 0 0" id="tt-hint">マスをクリックすると、授業名と教室を入れられるよ</p>
+            <div class="clspanel" id="cls" hidden>
+              <div class="row-between">
+                <div><b id="cls-name"></b> <span class="muted" id="cls-room"></span></div>
+                <button class="btn small" id="cls-close">✕</button>
+              </div>
+              <div class="clsbtns">
+                <button class="btn small" id="cls-add">＋ ファイルをえらぶ</button>
+                <button class="btn small" id="cls-folder">📂 フォルダを開く</button>
+                <button class="btn small" id="cls-edit">✏️ 授業を編集</button>
+              </div>
+              <div class="drop" id="cls-drop">ここにファイルをドロップすると、この授業のフォルダに入るよ</div>
+              <ul class="files" id="cls-files"></ul>
+            </div>
+            <div class="ttedit" id="tt-edit" hidden>
+              <div class="muted" id="tt-edit-title"></div>
+              <input id="tt-name" class="field" placeholder="授業名">
+              <input id="tt-room" class="field" placeholder="教室（なくてもOK）">
+              <input id="tt-folder" class="field" placeholder="フォルダ名（空なら授業名と同じ）">
+              <label class="muted" style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="checkbox" id="tt-online"> 🌐 遠隔授業（通知やお知らせはしない）</label>
+              <div class="btns" style="margin-top:10px">
+                <button class="btn small main-btn" id="tt-save">保存</button>
+                <button class="btn small" id="tt-clear">消す</button>
+                <button class="btn small" id="tt-cancel">やめる</button>
+              </div>
+            </div>
+            <details class="periods">
+              <summary class="muted">時限の時間・授業フォルダの場所</summary>
+              <label class="muted" style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="checkbox" id="tt-sat"> 土曜日も出す</label>
+              <div id="periods"></div>
+              <div class="rootrow"><span class="muted">🗓 授業の最終日</span><input type="date" id="term-end" class="field" style="width:auto;margin:0;padding:2px 4px"></div>
+              <div class="rootrow"><span class="muted">📂 授業フォルダの場所</span><code id="root-path">—</code><button class="btn small" id="root-pick">かえる</button></div>
+            </details>
+          </div>
+        </section>
+        <section class="card px">
+          <div class="row-between"><h2 id="day-title"></h2>
+            <select id="day-ov" class="field" style="width:auto;margin:0;padding:2px 4px;font-size:12px">
+              <option value="">いつもの授業</option>
+              <option value="none">授業なし</option>
+              <option value="1">月曜日の時間割</option><option value="2">火曜日の時間割</option><option value="3">水曜日の時間割</option>
+              <option value="4">木曜日の時間割</option><option value="5">金曜日の時間割</option>
+              <option value="custom" disabled>特別な日程</option>
+            </select>
+          </div>
+          <ul class="daylist" id="daylist" style="margin-top:8px"></ul>
+          <div class="addev">
+            <input id="ev-time" type="time" class="field">
+            <input id="ev-title" class="field" placeholder="予定を入れる">
+            <button class="btn small" id="ev-add">追加</button>
+          </div>
+        </section>
+        <section class="card px" id="diary-card">
+          <div class="row-between">
+            <button class="btn small" id="dy-prev" title="前の日">◀</button>
+            <h2 id="dy-title" style="margin:0"></h2>
+            <span><button class="btn small" id="dy-today">今日</button> <button class="btn small" id="dy-next" title="次の日">▶</button></span>
+          </div>
+          <div class="diarybox" id="diarybox" style="margin-top:8px;padding-top:0;border-top:none">
+            <div class="moods" id="moods"></div>
+            <textarea id="dy-text" class="field" rows="5" placeholder="この日のひとこと"></textarea>
+            <div class="dyrow"><span class="muted" id="dy-saved"></span><button class="btn small main-btn" id="dy-ok">確定</button></div>
+            <ul class="auto" id="dy-auto"></ul>
+          </div>
+          <p class="muted" id="dy-future" hidden style="margin:10px 0 0">📓 日記は、その日になったら書けるよ</p>
+          <details class="subfold" style="margin-top:10px"><summary>これまでの日記</summary><ul class="dylist" id="dy-list"></ul></details>
+        </section>
+      </div>
+
+      <!-- 日記 -->
+    </div>
+  </div>
+</div>
+
+<div class="sumwrap" id="set" hidden>
+  <div class="sumbox setbox px">
+    <div class="sumbody">
+      <div class="row-between"><h2>⚙ Nookの設定</h2><button class="btn small" id="set-close">とじる</button></div>
+      <section class="setsec">
+        <h3>🎧 音</h3>
+        <div class="snd" id="snd"></div>
+        <p class="muted" style="margin:8px 0 0">曲はこのページの中で、その場で作ってる手作りの音です</p>
+      </section>
+      <section class="setsec">
+        <div class="row-between"><h3>🎂 記念日</h3><span class="muted" id="anniv-next"></span></div>
+        <ul class="daylist" id="anniv-list"></ul>
+        <div class="addev" style="grid-template-columns: 1fr 120px auto">
+          <input id="an-name" class="field" placeholder="記念日の名前（例：わたしの誕生日）">
+          <input id="an-date" type="date" class="field">
+          <button class="btn small" id="an-add">追加</button>
+        </div>
+        <p class="muted" style="margin:8px 0 0">その日になると、あの子がお祝いしてくれるよ。カレンダーにも🎂が出るよ</p>
+      </section>
+      <section class="setsec">
+        <h3>🧹 記録をなおす</h3>
+        <p class="muted" style="margin:0 0 8px" id="rs-info"></p>
+        <div class="btns" style="justify-content:flex-start;flex-wrap:wrap">
+          <button class="btn small" id="rs-today">今日の勉強をなかったことにする</button>
+          <button class="btn small" id="rs-points">ポイントを0にする</button>
+        </div>
+        <p class="muted" style="margin:8px 0 0">まちがえてタイマーを進めちゃったときに使ってね。どっちも2回押すと実行するよ（交換したものはそのまま）</p>
+      </section>
+    </div>
+  </div>
+</div>
+
+<div class="sumwrap" id="sum" hidden>
+  <div class="sumbox px">
+    <img src="study/full3.png" class="sumgirl" alt="">
+    <div class="sumbody">
+      <div class="row-between"><h2 id="sum-title"></h2><button class="btn small" id="sum-close">とじる</button></div>
+      <p class="sumline" id="sum-line"></p>
+      <div class="sumgrid">
+        <div><h3>今日</h3><ul id="sum-today"></ul></div>
+        <div><h3>あした</h3><ul id="sum-tomorrow"></ul></div>
+      </div>
+      <div id="sum-goal" hidden>
+        <h3>🎯 目標</h3>
+        <ul id="sum-goal-list"></ul>
+        <button class="linkbtn" id="sum-weekly-open" hidden>🗓 この期間のふりかえりを見る</button>
+        <div class="weekly" id="sum-weekly" hidden>
+          <h3 id="sw-title">🗓 この期間のふりかえり</h3>
+          <p class="sumline" id="sw-line" style="margin:0 0 8px;background:var(--panel)"></p>
+          <h3>できたこと</h3>
+          <ul id="sw-done"></ul>
+          <h3>次の期間の調整</h3>
+          <ul id="sw-next"></ul>
+          <button class="btn small" id="sw-move" hidden style="margin:8px 0"></button>
+          <textarea id="sw-note" class="field" rows="2" placeholder="次の期間のメモ（やり方を変えたいこと、忙しい日など）"></textarea>
+        </div>
+      </div>
+      <h3>この1週間</h3>
+      <div class="bars" id="sum-bars"></div>
+      <p class="muted" id="sum-week"></p>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+
+// =====================================================
+// データ（Pixscope 本体に保存してもらう）
+// =====================================================
+const DEFAULT = {
+  points: 0,
+  owned: [],
+  equip: [],
+  log: {},                       // { '2026-12-10': 分 }
+  pomo: { date: '', count: 0 },
+  sound: {},
+  settings: { focus: 25, short: 5, long: 15 },
+  memos: [],                     // { id, title, body, pinned, updated }
+  events: [],                    // { id, date, time, title }
+  timetable: {},                 // { '1-2': { name, room } }  曜日(1=月)-時限
+  periods: [['09:00', '10:40'], ['10:50', '12:30'], ['13:20', '15:00'], ['15:10', '16:50'], ['17:00', '18:40']],
+  diary: {},                     // { '2026-12-10': { text, mood } }
+  doneLog: {},                   // { '2026-12-10': ['課題名'] }
+  goal: null,                    // 目標と計画 { title, date, span, perDay, areas, months, weeks:[{ start, end, items }] }
+  mistakes: [],                  // まちがいノート { id, q, a, area, src, created, stage, next, right, wrong, mastered }
+  reviewLog: {},                 // { '2026-12-10': { right, wrong } }
+  rewards: [],                   // がんばりの証（ポイントでは交換できないもの）
+  goalsDone: [],
+};
+let S = load();
+function load() {
+  try {
+    return Object.assign({}, DEFAULT, JSON.parse(localStorage.getItem('study')) || {});
+  } catch {
+    return Object.assign({}, DEFAULT);
+  }
+}
+let saveTimer = 0;
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try { localStorage.setItem('study', JSON.stringify(S)); } catch {}
+    window.postMessage({ type: 'pixscope-study-save', data: S }, '*');
+  }, 500);
+}
+function today() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// =====================================================
+// 画像
+// =====================================================
+const IMG = {};
+let loaded = 0;
+for (const [k, src] of [['room', 'study/room.png'], ['sprites', 'study/sprites.png'], ['faces', 'study/faces.png'], ['decor', 'study/decor.png']]) {
+  IMG[k] = new Image();
+  IMG[k].onload = () => { loaded++; };
+  IMG[k].src = src;
+}
+const POSE = { idle: 0, blink: 1, study1: 2, study2: 3, doze: 4, stretch: 5, tea: 6, wave1: 7, wave2: 8, diary1: 9, diary2: 10, plan: 11, look: 12 };
+const DECOR = [
+  { id: 'plant', name: '観葉植物', icon: '🌿', price: 80 },
+  { id: 'rug', name: 'まるいラグ', icon: '🧶', price: 100 },
+  { id: 'poster', name: 'お日さまのポスター', icon: '🖼', price: 60 },
+  { id: 'bear', name: 'くまのぬいぐるみ', icon: '🧸', price: 150 },
+  { id: 'garland', name: 'ガーランド', icon: '🎉', price: 120 },
+  { id: 'lamp', name: 'フロアランプ', icon: '💡', price: 180 },
+];
+const ITEMS = [
+  { id: 'glasses', name: 'まるメガネ', icon: '👓', price: 120 },
+  { id: 'casquette', name: 'キャスケット', icon: '🧢', price: 200 },
+  { id: 'cardigan', name: 'からし色のカーディガン', icon: '🧶', price: 300 },
+];
+const FACE = { normal: 0, soft: 1, drowsy: 2, hm: 3, focus: 4, shy: 5 };
+
+// =====================================================
+// おしゃべり
+// =====================================================
+let talkTimer = 0, typeTimer = 0;
+function say(text, face = 'normal', ms = 7000) {
+  const fc = $('face').getContext('2d');
+  fc.clearRect(0, 0, 80, 80);
+  if (IMG.faces.complete) fc.drawImage(IMG.faces, FACE[face] * 80, 0, 80, 80, 0, 0, 80, 80);
+  else IMG.faces.addEventListener('load', () => fc.drawImage(IMG.faces, FACE[face] * 80, 0, 80, 80, 0, 0, 80, 80), { once: true });
+  $('talk').classList.add('show');
+  clearInterval(typeTimer); clearTimeout(talkTimer);
+  let i = 0;
+  $('line').textContent = '';
+  typeTimer = setInterval(() => {
+    i++;
+    $('line').textContent = text.slice(0, i);
+    if (i >= text.length) clearInterval(typeTimer);
+  }, 45);
+  talkTimer = setTimeout(() => $('talk').classList.remove('show'), ms);
+}
+
+
+// =====================================================
+// あの子のセリフ
+// 紅茶（とくにいろんな種類）と甘いもの、本が好き。マイペースだけど、じつはしっかり者。
+// さわがしいところは苦手。おだやかなタメ口に、ほんの少しだけ文学っぽいことばがまざる。
+// =====================================================
+const L = {
+  morning: [['おはよう。今日はなにからやる？', 'normal'], ['おはよう。朝は紅茶がないと起きられないね', 'drowsy'], ['おはよう。今日もよろしくね', 'soft']],
+  noon: [['こんにちは。いっしょに勉強しよっか', 'soft'], ['こんにちは。お昼のあとって、ちょっとねむいよね', 'drowsy'], ['あ、きた。おつかれさま', 'normal']],
+  evening: [['おかえり。今日もおつかれさま', 'soft'], ['おかえり。夜のぶんも、ゆっくりやろうね', 'normal']],
+  late: [['こんな時間までえらいね。むりはしないでね', 'drowsy'], ['夜ふかしだね。ほどほどにね', 'normal']],
+  clickIdle: [['どうしたの？', 'hm'], ['…なんでもないよ', 'soft'], ['紅茶、なににしようかな', 'normal'], ['ちゃんとお水のんでる？', 'hm'], ['この本、もうすぐ読みおわるんだ', 'soft'], ['今日はアールグレイの気分', 'normal']],
+  clickFocus: [['うん、いっしょにがんばろう', 'focus'], ['いい調子だね', 'soft'], ['わからないところは、あとで見直そうね', 'normal'], ['さっきより進んでるね', 'soft']],
+  clickBreak: [['お茶いれたよ。熱いから気をつけてね', 'soft'], ['ちょっとのびをすると、すっきりするよ', 'normal'], ['クッキーもあるよ。ひとつだけね', 'shy'], ['今日のはダージリンだよ', 'normal']],
+  start: [['はじめよっか。わたしもここで勉強してるね', 'focus'], ['うん。しずかにしてるね', 'focus'], ['じゃあ、わたしも本のつづき読むね', 'focus']],
+  swStart: [['うん、わたしもいっしょにやるね', 'focus']],
+  swResume: [['つづきからだね', 'focus']],
+  pause: [['ちょっと休けい？', 'hm'], ['うん、ひと息いれよう', 'soft']],
+  pomoDone: [['おつかれさま。少し休憩しよう', 'soft'], ['よくがんばったね。お茶いれてくるね', 'soft'], ['ひと区切りだね', 'normal']],
+  longDone: [['4回もがんばったね。長めに休もう', 'soft']],
+  breakEnd: [['そろそろ戻ろっか。準備ができたらスタートしてね', 'normal'], ['休憩おしまい。きみのペースでいいからね', 'soft']],
+  swDone: [['{m}分がんばったね。おつかれさま', 'soft']],
+  doze: [['…ん、ちょっとねむくなってきちゃった', 'drowsy']],
+  wake: [['…はっ。ねてないよ', 'shy'], ['…起きてたよ。ほんとだよ', 'shy']],
+  taskDone: [['ひとつおわったね。いい感じ', 'soft'], ['ちゃんと終わらせて、えらいね', 'soft']],
+  noPoints: [['ポイントがもうちょっと足りないみたい', 'hm']],
+  wear: [['…似合うかな？', 'shy']],
+  unwear: [['…やっぱり、いつものも落ち着くね', 'normal']],
+  decor: [['わあ、お部屋がかわいくなったね', 'soft'], ['ここに置こうか。うん、いい感じ', 'normal']],
+  memoDel: [['メモ、けしておいたよ', 'normal']],
+  memoClip: [['ページのメモ、受けとったよ', 'soft']],
+  event: [['予定、入れておいたね', 'soft']],
+  diary: [['今日のこと、ちゃんと残しておくね', 'soft']],
+  // たまにぽつり（めったに言わない）
+  muse: [['紅茶、おかわりしようかな', 'normal'], ['この本、けっこうおもしろいよ', 'soft']],
+  museRain: [['雨の日は、本が読みたくなるね', 'soft']],
+  museNight: [['夜はカフェインひかえめの紅茶にしよう', 'normal']],
+  museXmas: [['クリスマスのお菓子、なに食べようかな', 'soft']],
+  museSnow: [['雪だ。あったかくしてね', 'soft']],
+};
+const lastLine = {};
+function pick(key) {
+  const list = L[key]; if (!list) return null;
+  let i = Math.floor(Math.random() * list.length);
+  if (list.length > 1 && i === lastLine[key]) i = (i + 1) % list.length;
+  lastLine[key] = i;
+  return list[i];
+}
+function sayL(key, ms, vars) {
+  const p = pick(key); if (!p) return;
+  let [t, f] = p;
+  if (vars) for (const [k, v] of Object.entries(vars)) t = t.replaceAll('{' + k + '}', v);
+  say(t, f, ms);
+}
+// 何もしてないときに、ときどきひとりごと
+setInterval(() => {
+  if (mode !== 'idle' || dozing || document.visibilityState !== 'visible') return;
+  if (Date.now() - lastAct < 5 * 60 * 1000 || Math.random() > 0.15) return;
+  const k = wxKind(), s = sky(), pool = ['muse'];
+  if (k === 'rain' || k === 'storm') pool.push('museRain', 'museRain');
+  if (k === 'snow') pool.push('museSnow');
+  if (s === 'night') pool.push('museNight');
+  if (season() === 'xmas') pool.push('museXmas');
+  sayL(pool[Math.floor(Math.random() * pool.length)], 6000);
+}, 10 * 60 * 1000);
+
+// =====================================================
+// 天気と時間
+// =====================================================
+let wx = { code: 0, isDay: 1 };
+async function fetchWeather() {
+  const p = readParams();
+  if (!p.lat || !p.lon) return;
+  try {
+    const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=weather_code,is_day&timezone=auto`);
+    const d = await res.json();
+    wx = { code: d.current.weather_code, isDay: d.current.is_day, known: true };
+  } catch {}
+}
+const weatherReady = fetchWeather();
+setInterval(fetchWeather, 30 * 60 * 1000);
+
+function sky() {
+  const d = new Date();
+  const h = d.getHours() + d.getMinutes() / 60;
+  if (h < 4.5 || h >= 19.5) return 'night';
+  if (h < 6.5) return 'dawn';
+  if (h >= 16.5) return 'evening';
+  return 'day';
+}
+const SKY = {
+  day: [[132, 188, 236], [196, 226, 246]],
+  dawn: [[150, 168, 220], [250, 204, 176]],
+  evening: [[226, 140, 112], [250, 210, 144]],
+  night: [[30, 36, 74], [62, 62, 112]],
+};
+function wxKind() {
+  const c = wx.code;
+  if (c >= 95) return 'storm';
+  if ((c >= 71 && c <= 77) || c === 85 || c === 86) return 'snow';
+  if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return 'rain';
+  if (c === 45 || c === 48) return 'fog';
+  if (c === 3) return 'cloudy';
+  if (c === 1 || c === 2) return 'partly';
+  return 'clear';
+}
+
+// =====================================================
+// 部屋の絵
+// =====================================================
+const cv = $('room');
+const ctx = cv.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+const WIN = { x: 12, y: 12, w: 39, h: 35 };
+const CHAR = { x: 66, y: 44 };
+const LAMP = { x: CHAR.x + 52, y: CHAR.y + 16 };
+let t0 = performance.now();
+const drops = Array.from({ length: 22 }, () => ({ x: Math.random() * WIN.w, y: Math.random() * WIN.h, v: 0.6 + Math.random() * 0.6 }));
+const stars = Array.from({ length: 14 }, () => ({ x: Math.floor(Math.random() * WIN.w), y: Math.floor(Math.random() * WIN.h * 0.7), p: Math.random() * 6 }));
+const clouds = Array.from({ length: 3 }, (_, i) => ({ x: i * 16 - 8, y: 4 + i * 7, w: 11 + i * 2 }));
+let flash = 0;
+
+function mix(a, b, t) { return a.map((v, i) => Math.round(v + (b[i] - v) * t)); }
+function rgb(c, a = 1) { return `rgba(${c[0]},${c[1]},${c[2]},${a})`; }
+
+function drawSky(t) {
+  ctx.save(); ctx.beginPath(); ctx.rect(WIN.x, WIN.y, WIN.w, WIN.h); ctx.clip();
+  drawSky2(t);
+  drawSeasonSky(t);
+  ctx.restore();
+}
+function drawSky2(t) {
+  const s = sky(), k = wxKind();
+  let [top, bot] = SKY[s];
+  const gray = k === 'rain' || k === 'storm' || k === 'cloudy' || k === 'snow' || k === 'fog';
+  if (gray) { top = mix(top, [150, 154, 164], s === 'night' ? 0.25 : 0.55); bot = mix(bot, [186, 188, 196], s === 'night' ? 0.25 : 0.55); }
+  // 4ドットごとの段々グラデーション
+  for (let y = 0; y < WIN.h; y += 4) {
+    ctx.fillStyle = rgb(mix(top, bot, y / WIN.h));
+    ctx.fillRect(WIN.x, WIN.y + y, WIN.w, 4);
+  }
+  // 太陽・月・星
+  if (!gray || k === 'partly') {
+    if (s === 'night') {
+      for (const st of stars) {
+        if (Math.sin(t / 700 + st.p) > -0.3) { ctx.fillStyle = '#fff7d6'; ctx.fillRect(WIN.x + st.x, WIN.y + st.y, 1, 1); }
+      }
+      ctx.fillStyle = '#fbefb8'; ctx.fillRect(WIN.x + 26, WIN.y + 5, 5, 5); ctx.fillRect(WIN.x + 25, WIN.y + 6, 7, 3);
+      ctx.fillStyle = rgb(top); ctx.fillRect(WIN.x + 28, WIN.y + 4, 5, 5);
+    } else {
+      ctx.fillStyle = s === 'evening' ? '#ffd27a' : '#fff1a8';
+      const sy = s === 'evening' ? 22 : s === 'dawn' ? 20 : 6;
+      ctx.fillRect(WIN.x + 26, WIN.y + sy, 6, 6); ctx.fillRect(WIN.x + 25, WIN.y + sy + 1, 8, 4); ctx.fillRect(WIN.x + 27, WIN.y + sy - 1, 4, 8);
+    }
+  }
+  // 雲
+  if (k !== 'clear') {
+    const cc = s === 'night' ? [96, 98, 130] : gray ? [214, 216, 222] : [255, 255, 255];
+    for (const c of clouds) {
+      c.x += 0.02; if (c.x > WIN.w + 5) c.x = -c.w - 5;
+      ctx.fillStyle = rgb(cc);
+      const x = Math.round(WIN.x + c.x), y = WIN.y + c.y;
+      ctx.fillRect(x, y + 2, c.w, 4); ctx.fillRect(x + 3, y, c.w - 7, 3); ctx.fillRect(x + 6, y - 2, 5, 3);
+    }
+  }
+  // 雨・雪
+  if (k === 'rain' || k === 'storm' || k === 'snow') {
+    const snow = k === 'snow';
+    ctx.fillStyle = snow ? '#ffffff' : 'rgba(220,232,250,0.8)';
+    for (const d of drops) {
+      d.y += snow ? d.v * 0.3 : d.v * 0.75;
+      d.x += snow ? Math.sin((t + d.v * 999) / 600) * 0.12 : -0.12;
+      if (d.y > WIN.h) { d.y = -3; d.x = Math.random() * (WIN.w + 10); }
+      if (d.x < 0) d.x += WIN.w;
+      const x = Math.round(WIN.x + d.x), y = Math.round(WIN.y + d.y);
+      if (y < WIN.y || x >= WIN.x + WIN.w) continue;
+      if (snow) ctx.fillRect(x, y, 1, 1);
+      else { ctx.fillRect(x, y, 1, 2); ctx.fillRect(x - 1, Math.min(y + 2, WIN.y + WIN.h - 1), 1, 1); }
+    }
+  }
+  if (k === 'fog') { ctx.fillStyle = 'rgba(240,240,240,0.45)'; ctx.fillRect(WIN.x, WIN.y, WIN.w, WIN.h); }
+  if (k === 'storm') {
+    if (Math.random() < 0.003) flash = 6;
+    if (flash > 0) { ctx.fillStyle = `rgba(255,255,240,${flash / 10})`; ctx.fillRect(WIN.x, WIN.y, WIN.w, WIN.h); flash--; }
+  }
+}
+
+function drawClock() {
+  const cx = 124, cy = 12;
+  ctx.fillStyle = '#4a3328';
+  ctx.fillRect(cx - 7, cy - 5, 15, 11); ctx.fillRect(cx - 5, cy - 7, 11, 15); ctx.fillRect(cx - 6, cy - 6, 13, 13);
+  ctx.fillStyle = '#fcf8ec';
+  ctx.fillRect(cx - 6, cy - 4, 13, 9); ctx.fillRect(cx - 4, cy - 6, 9, 13); ctx.fillRect(cx - 5, cy - 5, 11, 11);
+  ctx.fillStyle = '#d6aa54';
+  for (const [dx, dy] of [[0, -5], [5, 0], [0, 5], [-5, 0]]) ctx.fillRect(cx + dx, cy + dy, 1, 1);
+  const d = new Date();
+  const hand = (ang, len, col) => {
+    ctx.fillStyle = col;
+    for (let r = 0; r <= len; r += 0.5) ctx.fillRect(Math.round(cx + Math.sin(ang) * r), Math.round(cy - Math.cos(ang) * r), 1, 1);
+  };
+  hand(((d.getHours() % 12) + d.getMinutes() / 60) / 12 * Math.PI * 2, 2.6, '#4a3328');
+  hand(d.getMinutes() / 60 * Math.PI * 2, 4, '#7a5238');
+}
+
+function drawLight(t) {
+  const s = sky();
+  if (s === 'day') return;
+  const dark = s === 'night' ? 0.5 : s === 'evening' ? 0.18 : 0.12;
+  const tint = s === 'evening' ? [120, 60, 50] : [20, 24, 56];
+  const off = drawLight.c || (drawLight.c = document.createElement('canvas'));
+  off.width = 150; off.height = 98;
+  const o = off.getContext('2d');
+  o.fillStyle = rgb(tint, dark);
+  o.fillRect(0, 0, 150, 98);
+  if (s === 'night') {
+    // デスクライトのまわりを、段々に明るく
+    o.globalCompositeOperation = 'destination-out';
+    for (const [r, a] of [[56, 0.25], [42, 0.3], [30, 0.35], [18, 0.4]]) {
+      o.fillStyle = `rgba(0,0,0,${a})`;
+      o.beginPath(); o.ellipse(LAMP.x - 8, LAMP.y + 14, r, r * 0.75, 0, 0, Math.PI * 2); o.fill();
+    }
+    o.globalCompositeOperation = 'source-over';
+  }
+  ctx.drawImage(off, 0, 0);
+  if (s === 'night') {
+    ctx.fillStyle = 'rgba(255,214,140,0.10)';
+    ctx.beginPath(); ctx.ellipse(LAMP.x - 8, LAMP.y + 14, 32, 22, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff2b0';
+    ctx.fillRect(LAMP.x - 4, LAMP.y + 2, 9, 1);
+  }
+}
+
+// ---------- あの子のポーズ ----------
+let mode = 'idle';           // idle / focus / break
+let modeSince = Date.now();
+let lastAct = Date.now();
+let dozing = false;
+
+function currentPose(t) {
+  if (mode === 'focus') {
+    const k = Math.floor(t / 450) % 8;
+    return k === 3 || k === 7 ? 'study1' : k % 2 ? 'study2' : 'study1';
+  }
+  if (mode === 'break') {
+    const sec = (Date.now() - modeSince) / 1000;
+    if (sec < 3.5) return 'stretch';
+    const k = Math.floor(sec / 6) % 3;
+    if (k === 2) return blinkNow(t) ? 'blink' : 'idle';
+    return 'tea';
+  }
+  if (Date.now() < waveUntil) return Math.floor((waveUntil - Date.now()) / 650) % 2 ? 'wave1' : 'wave2';
+  if (dozing) return 'doze';
+  const typing = Date.now() - lastType < 2500;
+  if (typing && lastTypeId === 'dy-text') return Math.floor(t / 300) % 2 ? 'diary2' : 'diary1';
+  if (typing) return Math.floor(t / 300) % 2 ? 'study2' : 'study1';
+  if (roomMode === 'plan') {
+    const k = Math.floor(t / 2600) % 4;
+    return k === 3 ? (blinkNow(t) ? 'blink' : 'idle') : 'plan';
+  }
+  // ふだん：ときどき窓の外を見たり、のびをしたり
+  const k = Math.floor(t / 4000) % 9;
+  if (k === 3) return 'look';
+  if (k === 7 && Math.floor(t / 36000) % 2 === 1) return 'stretch';
+  return blinkNow(t) ? 'blink' : 'idle';
+}
+let waveUntil = 0;
+let lastType = 0;
+let lastTypeId = '';
+addEventListener('input', (e) => { if (e.target.matches('textarea, .field')) { lastType = Date.now(); lastTypeId = e.target.id; touch(); dozing = false; } });
+function blinkNow(t) { return t % 4200 < 140 || (t % 9100 > 600 && t % 9100 < 740); }
+
+function equipMask() {
+  let m = 0;
+  ITEMS.forEach((it, i) => { if (S.equip.includes(it.id)) m |= 1 << i; });
+  return m;
+}
+
+function drawZ(t) {
+  const k = Math.floor(t / 500) % 3;
+  ctx.fillStyle = '#8c86b8';
+  const zs = [[0, 0, 3], [4, -6, 4], [9, -13, 5]];
+  for (let i = 0; i <= k; i++) {
+    const [dx, dy, n] = zs[i];
+    const x = CHAR.x + 46 + dx, y = CHAR.y + 6 + dy;
+    ctx.fillRect(x, y, n, 1); ctx.fillRect(x, y + n - 1, n, 1);
+    for (let j = 1; j < n - 1; j++) ctx.fillRect(x + n - 1 - j, y + j, 1, 1);
+  }
+}
+function drawSteam(t) {
+  ctx.fillStyle = 'rgba(255,255,255,0.8)';
+  const k = Math.floor(t / 300) % 4;
+  for (let i = 0; i < 3; i++) {
+    const y = CHAR.y + 17 - i * 3 - (k % 2);
+    ctx.fillRect(CHAR.x + 35 + ((i + k) % 2), y, 1, 2);
+  }
+}
+
+// 壁の日めくりカレンダー
+const DIG = ['111101101101111', '010110010010111', '111001111100111', '111001111001111', '101101111001001', '111100111001111', '111100111101111', '111001010010010', '111101111101111', '111101111001111'];
+function drawCalendar() {
+  const x = 89, y = 12, d = new Date();
+  ctx.fillStyle = '#4a3328'; ctx.fillRect(x, y, 15, 16);
+  ctx.fillStyle = '#fcf8ec'; ctx.fillRect(x + 1, y + 1, 13, 14);
+  ctx.fillStyle = d.getDay() === 0 ? '#d66050' : d.getDay() === 6 ? '#6e96d2' : '#d6aa54';
+  ctx.fillRect(x + 1, y + 1, 13, 3);
+  ctx.fillStyle = '#4a3328'; ctx.fillRect(x + 4, y - 1, 1, 2); ctx.fillRect(x + 10, y - 1, 1, 2);
+  const s = String(d.getDate());
+  const w = s.length * 4 - 1;
+  let cx = x + 1 + Math.floor((13 - w) / 2);
+  ctx.fillStyle = '#4a3328';
+  for (const ch of s) {
+    const g = DIG[+ch];
+    for (let i = 0; i < 15; i++) if (g[i] === '1') ctx.fillRect(cx + (i % 3), y + 7 + Math.floor(i / 3), 1, 1);
+    cx += 4;
+  }
+}
+// 季節の飾り
+function px(map, x0, y0, pal) {
+  map.forEach((row, y) => { for (let x = 0; x < row.length; x++) { const c = pal[row[x]]; if (c) { ctx.fillStyle = c; ctx.fillRect(x0 + x, y0 + y, 1, 1); } } });
+}
+function season() {
+  const d = new Date(), m = d.getMonth() + 1, day = d.getDate();
+  if (m === 1 && day <= 7) return 'newyear';
+  if (m === 12) return 'xmas';
+  if ((m === 3 && day >= 20) || (m === 4 && day <= 20)) return 'sakura';
+  if (m === 7 || m === 8) return 'summer';
+  if (m === 10) return 'halloween';
+  return '';
+}
+const SEASON_ART = {
+  xmas: [['...Y...', '...G...', '..GGG..', '..GRG..', '.GGGGG.', '.GYGGG.', 'GGGGRGG', '...N...', '..NNN..'], { Y: '#f6ce52', G: '#5e9a52', R: '#d66050', N: '#966842' }],
+  newyear: [['...R...', '..WWW..', '.WWWWW.', '.OOOOO.', 'WWWWWWW', 'WWWWWWW', 'OOOOOOO', '.NNNNN.', '.NNNNN.'], { R: '#f0a050', W: '#fffcf0', O: '#d2c8b4', N: '#c49668' }],
+  halloween: [['.......', '...G...', '.OOOOO.', 'OOKOKOO', 'OOOOOOO', 'OKOKOKO', '.OOOOO.'], { G: '#5e9a52', O: '#f0963c', K: '#4a3328' }],
+};
+function drawSeason(t) {
+  const s = season();
+  if (SEASON_ART[s]) { const [m, p] = SEASON_ART[s]; px(m, 20, 50 - m.length, p); }
+  if (s === 'summer') {
+    // 風鈴
+    ctx.fillStyle = '#4a3328'; ctx.fillRect(31, 12, 1, 4);
+    ctx.fillStyle = '#aac8ec'; ctx.fillRect(29, 16, 5, 3); ctx.fillRect(30, 15, 3, 1);
+    const sw = Math.round(Math.sin(t / 500));
+    ctx.fillStyle = '#d66050'; ctx.fillRect(31 + sw, 19, 1, 3);
+  }
+}
+const petals = Array.from({ length: 10 }, () => ({ x: Math.random() * 39, y: Math.random() * 35, v: 0.1 + Math.random() * 0.15 }));
+function drawSeasonSky(t) {
+  if (season() !== 'sakura') return;
+  ctx.fillStyle = '#f6b8c8';
+  for (const p of petals) {
+    p.y += p.v; p.x += Math.sin((t / 700) + p.v * 50) * 0.15;
+    if (p.y > WIN.h) { p.y = -2; p.x = Math.random() * WIN.w; }
+    ctx.fillRect(Math.round(WIN.x + p.x), Math.round(WIN.y + p.y), 1, 1);
+  }
+}
+
+function draw() {
+  const t = performance.now() - t0;
+  ctx.clearRect(0, 0, 150, 98);
+  if (loaded >= 2) {
+    drawSky(t);
+    ctx.drawImage(IMG.room, 0, 0);
+    if (IMG.decor.complete) DECOR.forEach((d, i) => { if ((S.decorOn || []).includes(d.id)) ctx.drawImage(IMG.decor, 0, i * 98, 150, 98, 0, 0, 150, 98); });
+    drawClock();
+    drawCalendar();
+    drawSeason(t);
+    const p = currentPose(t);
+    ctx.drawImage(IMG.sprites, POSE[p] * 64, equipMask() * 52, 64, 52, CHAR.x, CHAR.y, 64, 52);
+    if (p === 'doze') drawZ(t);
+    if (p === 'tea') drawSteam(t);
+    drawRewards();
+    drawParty(t);
+    drawLight(t);
+  }
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+cv.addEventListener('click', () => {
+  touch();
+  if (dozing) { dozing = false; sayL('wake'); return; }
+  sayL(mode === 'focus' ? 'clickFocus' : mode === 'break' ? 'clickBreak' : 'clickIdle', 4500);
+});
+
+// =====================================================
+// タイマー
+// =====================================================
+let tmode = 'pomo';            // pomo / sw
+const P = { phase: 'focus', running: false, endsAt: 0, left: 0 };
+const SW = { running: false, startedAt: 0, acc: 0 };
+let studyCarry = 0, lastTick = Date.now();
+
+function pomoMinutes(ph) {
+  const s = S.settings;
+  return ph === 'focus' ? s.focus : ph === 'long' ? s.long : s.short;
+}
+function resetPomo(ph = 'focus') {
+  P.phase = ph; P.running = false; P.left = pomoMinutes(ph) * 60000;
+}
+function fmt(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : String(m).padStart(2, '0')) + ':' + String(x).padStart(2, '0');
+}
+function todayPomos() {
+  if (S.pomo.date !== today()) S.pomo = { date: today(), count: 0 };
+  return S.pomo.count;
+}
+function isStudying() {
+  return (tmode === 'pomo' && P.running && P.phase === 'focus') || (tmode === 'sw' && SW.running);
+}
+function setMode(m) {
+  if (mode !== m) { mode = m; modeSince = Date.now(); }
+  if (m !== 'idle') dozing = false;
+}
+function touch() { lastAct = Date.now(); }
+
+function render() {
+  $('m-pomo').classList.toggle('on', tmode === 'pomo');
+  $('m-sw').classList.toggle('on', tmode === 'sw');
+  const busy = P.running || SW.running || (tmode === 'sw' && SW.acc > 0);
+  $('m-pomo').disabled = busy && tmode !== 'pomo';
+  $('m-sw').disabled = busy && tmode !== 'sw';
+  $('pomo-fold').hidden = tmode !== 'pomo';
+  $('skip').hidden = tmode !== 'pomo' || P.phase === 'focus';
+  if (tmode === 'pomo') {
+    const left = P.running ? P.endsAt - Date.now() : P.left;
+    $('time').textContent = fmt(left);
+    $('phase').textContent = P.phase === 'focus' ? '集中する時間' : P.phase === 'long' ? '長めの休憩' : '休憩';
+    $('start').textContent = P.running ? '一時停止' : startArmed() ? 'もう一回押してね' : 'スタート';
+    const n = todayPomos();
+    $('pomos').textContent = n ? '🍅'.repeat(Math.min(n, 8)) + (n > 8 ? ` ×${n}` : '') : '';
+  } else {
+    const el = SW.acc + (SW.running ? Date.now() - SW.startedAt : 0);
+    $('time').textContent = fmt(el);
+    $('phase').textContent = SW.running ? '計測中' : el ? '一時停止中' : '好きなだけ勉強';
+    $('start').textContent = SW.running ? '一時停止' : startArmed() ? 'もう一回押してね' : 'スタート';
+    $('pomos').textContent = '';
+  }
+  $('reset').textContent = tmode === 'sw' ? '終わる' : 'リセット';
+  $('points').textContent = S.points;
+  $('today-min').textContent = S.log[today()] || 0;
+  document.title = (P.running || SW.running ? $('time').textContent + ' ' : '') + 'Nook';
+}
+
+function tick() {
+  const now = Date.now();
+  const dt = now - lastTick; lastTick = now;
+  if (isStudying()) {
+    studyCarry += Math.min(dt, 5000);
+    while (studyCarry >= 60000) {
+      studyCarry -= 60000;
+      S.points += 1;
+      S.log[today()] = (S.log[today()] || 0) + 1;
+      save();
+    }
+  }
+  if (tmode === 'pomo' && P.running && now >= P.endsAt) finishPhase();
+  // しばらく何もしないと、うとうと
+  if (mode === 'idle' && !dozing && now - lastAct > 3 * 60000) {
+    dozing = true;
+    sayL('doze', 5000);
+  }
+  render();
+}
+setInterval(tick, 250);
+
+function finishPhase() {
+  P.running = false;
+  chime();
+  if (P.phase === 'focus') {
+    S.pomo.count = todayPomos() + 1;
+    S.points += 5;
+    save();
+    const long = S.pomo.count % 4 === 0;
+    resetPomo(long ? 'long' : 'short');
+    notify(long ? '4回もがんばったね。長めに休もう' : 'おつかれさま。少し休憩しよう');
+    { const [t, f] = pick(long ? 'longDone' : 'pomoDone'); say(t + '。ボーナスで5ポイントもらえたよ', f, 9000); }
+    // 休憩は自動ではじまる
+    startPomo(true);
+  } else {
+    resetPomo('focus');
+    setMode('idle'); touch();
+    notify('そろそろ戻ろっか');
+    sayL('breakEnd', 9000);
+  }
+}
+function startPomo(silent) {
+  P.running = true; P.endsAt = Date.now() + P.left;
+  setMode(P.phase === 'focus' ? 'focus' : 'break');
+  if (!silent && P.phase === 'focus') sayL('start');
+}
+
+// スタートは2回押したときだけ（まちがえて押しても始まらないように）
+let startArm = 0;
+const startArmed = () => Date.now() - startArm < 3500;
+$('start').addEventListener('click', () => {
+  audioInit(); touch();
+  const running = tmode === 'pomo' ? P.running : SW.running;
+  if (!running && !startArmed()) { startArm = Date.now(); render(); return; }
+  startArm = 0;
+  if (tmode === 'pomo') {
+    if (P.running) {
+      P.running = false; P.left = P.endsAt - Date.now();
+      setMode('idle'); sayL('pause', 4000);
+    } else startPomo(false);
+  } else {
+    if (SW.running) {
+      SW.running = false; SW.acc += Date.now() - SW.startedAt;
+      setMode('idle'); sayL('pause', 4000);
+    } else {
+      SW.running = true; SW.startedAt = Date.now();
+      setMode('focus'); sayL(SW.acc ? 'swResume' : 'swStart');
+    }
+  }
+  render();
+});
+$('reset').addEventListener('click', () => {
+  touch();
+  if (tmode === 'pomo') { resetPomo('focus'); setMode('idle'); }
+  else {
+    const el = SW.acc + (SW.running ? Date.now() - SW.startedAt : 0);
+    SW.running = false; SW.acc = 0; setMode('idle');
+    const m = Math.floor(el / 60000);
+    if (m >= 1) sayL('swDone', 7000, { m });
+  }
+  render();
+});
+$('skip').addEventListener('click', () => { touch(); resetPomo('focus'); setMode('idle'); render(); });
+$('m-pomo').addEventListener('click', () => { tmode = 'pomo'; render(); });
+$('m-sw').addEventListener('click', () => { tmode = 'sw'; render(); });
+
+for (const k of ['focus', 'short', 'long']) {
+  const el = $('s-' + k);
+  el.value = S.settings[k];
+  el.addEventListener('change', () => {
+    const v = Math.max(1, Math.min(120, parseInt(el.value, 10) || DEFAULT.settings[k]));
+    el.value = v; S.settings[k] = v; save();
+    if (!P.running && P.phase === (k === 'focus' ? 'focus' : k)) P.left = v * 60000;
+    if (!P.running && k === 'short' && P.phase === 'short') P.left = v * 60000;
+    render();
+  });
+}
+
+function notify(body) {
+  if (document.hasFocus()) return;
+  try { new Notification('Pixscope Nook', { body, icon: 'icon.png', silent: true }); } catch {}
+}
+
+// =====================================================
+// 音（Web Audio で手作り）
+// =====================================================
+// BGM だけ。テーマごとに、ちがう曲がその場で生まれる
+let AC = null, master = null, bgmOut = null, bed = null;
+// それぞれの「イメージ」で作った曲（効果音は入れない）
+const BGM_THEMES = {
+  // いつもの：ゆるいローファイ
+  lofi:    { name: 'いつもの', bpm: 68, sub: 2, steps: 16, swing: 0.12, chords: [[53, 57, 60, 64], [52, 55, 59, 62], [50, 53, 57, 60], [48, 52, 55, 59]],
+             scale: [72, 74, 76, 79, 81, 84], mel: 'square', melP: [0.5, 0.25], melCut: 1800, padCut: 1200, hat: true },
+  // 朝：明るく、ころころ転がるアルペジオ
+  morning: { name: '朝', bpm: 96, sub: 2, steps: 16, swing: 0, chords: [[60, 64, 67, 72], [55, 59, 62, 67], [57, 60, 64, 69], [53, 57, 60, 65]],
+             scale: [79, 81, 84, 86, 88, 91], mel: 'triangle', melP: [0.45, 0.2], melCut: 5000, padCut: 2200, arp: 'up', bell: true },
+  // 夜：ゆっくり、やわらかい和音と、ぽつりぽつりのメロディ
+  night:   { name: '夜', bpm: 52, sub: 2, steps: 16, swing: 0.18, chords: [[57, 60, 64, 67, 71], [50, 53, 57, 60, 64], [55, 59, 62, 65, 69], [48, 52, 55, 59, 62]],
+             scale: [69, 72, 74, 76, 79], mel: 'ep', melP: [0.28, 0.06], melCut: 1400, padCut: 800, long: true },
+  // 雨：少しさみしい短調に、上から下へおりてくるメロディ
+  rain:    { name: '雨', bpm: 66, sub: 2, steps: 16, swing: 0, chords: [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]],
+             scale: [76, 74, 72, 69, 67, 64], mel: 'sine', melP: [0.25, 0.1], melCut: 2200, padCut: 1000, fall: true },
+  // 海：ゆったり大きくうねる3連のアルペジオ
+  sea:     { name: '海', bpm: 70, sub: 3, steps: 24, swing: 0, chords: [[62, 66, 69, 73], [55, 59, 62, 66], [52, 55, 59, 62, 66], [57, 61, 64, 69]],
+             scale: [74, 76, 78, 81, 83, 86], mel: 'triangle', melP: [0.18, 0.06], melCut: 3000, padCut: 1400, arp: 'roll', swell: true },
+};
+function bgmState() { return S.sound.bgm || (S.sound.bgm = { on: false, vol: 45, theme: 'lofi' }); }
+function audioInit() {
+  if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
+  AC = new (window.AudioContext || window.webkitAudioContext)();
+  master = AC.createGain(); master.gain.value = 0.9; master.connect(AC.destination);
+  bgmOut = AC.createGain(); bgmOut.gain.value = 0; bgmOut.connect(master);
+  applySound();
+  setInterval(audioTick, 100);
+}
+function noiseBuffer(kind) {
+  const len = AC.sampleRate * 3;
+  const b = AC.createBuffer(1, len, AC.sampleRate);
+  const d = b.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < len; i++) {
+    const w = Math.random() * 2 - 1;
+    if (kind === 'brown') { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; } else d[i] = w;
+  }
+  return b;
+}
+function loopNoise(kind, out, filters) {
+  const src = AC.createBufferSource();
+  src.buffer = noiseBuffer(kind); src.loop = true;
+  let node = src;
+  for (const [type, f, q] of filters) {
+    const bq = AC.createBiquadFilter(); bq.type = type; bq.frequency.value = f; if (q) bq.Q.value = q;
+    node.connect(bq); node = bq;
+  }
+  node.connect(out); src.start();
+  return src;
+}
+// 雨や波の「下地」の音（テーマが変わったら止める）
+function setBed(kind) {
+  if (bed) { try { bed.src.stop(); } catch {} bed.g.disconnect(); bed = null; }
+  if (!kind) return;
+  const g = AC.createGain(); g.gain.value = kind === 'sea' ? 0.12 : 0.05; g.connect(bgmOut);
+  const src = kind === 'sea' ? loopNoise('brown', g, [['lowpass', 700]]) : loopNoise('white', g, [['highpass', 1500], ['lowpass', 4000]]);
+  bed = { kind, g, src };
+}
+let nextEvt = 0, bgmStep = 0, curTheme = '';
+function audioTick() {
+  const st = bgmState();
+  if (!st.on) { curTheme = ''; return; }
+  const th = BGM_THEMES[st.theme] ? st.theme : 'lofi';
+  if (th !== curTheme) { curTheme = th; bgmStep = 0; }
+  const now = AC.currentTime;
+  if (nextEvt < now) nextEvt = now;
+  while (nextEvt < now + 0.3) nextEvt += schedule(BGM_THEMES[th], nextEvt);
+}
+function blip(out, t, freq, dur, vol, type = 'sine') {
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.05);
+}
+let crackBuf = null;
+function crackle(out, t, vol, hp) {
+  if (!crackBuf) crackBuf = noiseBuffer('white');
+  const s = AC.createBufferSource(); s.buffer = crackBuf;
+  const f = AC.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp;
+  const g = AC.createGain();
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.03 + Math.random() * 0.04);
+  s.connect(f); f.connect(g); g.connect(out);
+  s.start(t, Math.random() * 2); s.stop(t + 0.1);
+}
+// しずく：高めの音がすっと下がる、短い「ポツ」
+function drip(out, t, vol) {
+  const o = AC.createOscillator(), g = AC.createGain(), lp = AC.createBiquadFilter();
+  const f = 900 + Math.random() * 900;
+  o.type = 'sine';
+  o.frequency.setValueAtTime(f * 1.6, t);
+  o.frequency.exponentialRampToValueAtTime(f, t + 0.025);
+  lp.type = 'lowpass'; lp.frequency.value = 2500;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.004);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+  o.connect(lp); lp.connect(g); g.connect(out); o.start(t); o.stop(t + 0.12);
+}
+const NOTE = (n) => 440 * Math.pow(2, (n - 69) / 12);
+function schedule(T, t) {
+  const out = bgmOut;
+  const step = 60 / T.bpm / T.sub;
+  const pos = bgmStep % T.steps;
+  const chord = T.chords[Math.floor(bgmStep / T.steps) % T.chords.length];
+  const st = t + (T.swing && pos % 2 ? step * T.swing : 0);
+  const len = step * T.steps;
+  if (pos === 0) {
+    const v = T.swell ? 0.024 : 0.03;
+    for (const n of chord.slice(0, 4)) pad(out, t, NOTE(n), len, v, 'sine', T.padCut, T.swell);
+    pad(out, t, NOTE(chord[0] - 12), len, 0.05, 'triangle', T.padCut);
+  }
+  if (pos === T.steps / 2) pad(out, t, NOTE(chord[0] - 12 + 7), len / 2, 0.035, 'triangle', T.padCut);
+  // アルペジオ
+  if (T.arp === 'up') melody(out, st, NOTE(chord[pos % chord.length] + 12), step * 1.4, 0.016, 'triangle', 3200);
+  if (T.arp === 'roll') {
+    const seq = [...chord, ...chord.slice(1, -1).reverse()];
+    melody(out, st, NOTE(seq[pos % seq.length] + (pos % 12 < 6 ? 0 : 12)), step * 3, 0.016, 'triangle', 2400);
+  }
+  // おりてくるメロディ（雨）
+  if (T.fall && pos % 8 === 4 && Math.random() < 0.55) {
+    const start = Math.floor(Math.random() * 3);
+    for (let i = 0; i < 3; i++) melody(out, st + i * step, NOTE(T.scale[start + i]), step * 2.5, 0.022, 'sine', 2600);
+  }
+  // ふつうのメロディ
+  if (Math.random() < (pos % 2 ? T.melP[1] : T.melP[0])) {
+    const n = T.scale[Math.floor(Math.random() * T.scale.length)];
+    const dur = step * (T.long ? 3 + Math.random() * 3 : Math.random() < 0.3 ? 2 : 1);
+    if (T.mel === 'ep') {
+      melody(out, st, NOTE(n), dur, 0.024, 'sine', T.melCut);
+      melody(out, st, NOTE(n) * 2.005, dur * 0.5, 0.006, 'sine', 3000);
+    } else melody(out, st, NOTE(n), dur, 0.03, T.mel, T.melCut);
+    if (T.bell) blip(out, st, NOTE(n) * 2, 0.4, 0.008);
+  }
+  if (T.hat && pos % 4 === 2) crackle(out, st, 0.015, 7000);
+  bgmStep++;
+  return step;
+}
+function pad(out, t, f, dur, vol, type = 'sine', cut = 1200, swell = false) {
+  const o = AC.createOscillator(), g = AC.createGain(), lp = AC.createBiquadFilter();
+  o.type = type; o.frequency.value = f; lp.type = 'lowpass'; lp.frequency.value = cut;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(vol, t + (swell ? dur * 0.45 : 0.6));
+  g.gain.setValueAtTime(vol, t + dur - 0.6);
+  g.gain.linearRampToValueAtTime(0.0001, t + dur);
+  o.connect(lp); lp.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.1);
+}
+function melody(out, t, f, dur, vol, type = 'square', cut = 1800) {
+  const o = AC.createOscillator(), g = AC.createGain(), lp = AC.createBiquadFilter();
+  o.type = type; o.frequency.value = f; lp.type = 'lowpass'; lp.frequency.value = cut;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(lp); lp.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.05);
+}
+function chime() {
+  if (!AC) return;
+  const t = AC.currentTime + 0.05;
+  blip(master, t, NOTE(76), 1.2, 0.12); blip(master, t + 0.25, NOTE(81), 1.6, 0.12);
+}
+function applySound() {
+  if (!AC) return;
+  const st = bgmState();
+  bgmOut.gain.setTargetAtTime(st.on ? Math.pow(st.vol / 100, 1.6) * 1.2 : 0, AC.currentTime, 0.3);
+}
+function renderSound() {
+  const box = $('snd'); box.textContent = '';
+  const st = bgmState();
+  const cb = Object.assign(document.createElement('input'), { type: 'checkbox', checked: st.on });
+  const lb = Object.assign(document.createElement('span'), { textContent: '🎵 BGM' });
+  const rg = Object.assign(document.createElement('input'), { type: 'range', min: 0, max: 100, value: st.vol });
+  const sel = document.createElement('select'); sel.className = 'field'; sel.style.cssText = 'grid-column: 2 / 4; margin: 4px 0 0; padding: 3px 6px;';
+  for (const [k, v] of Object.entries(BGM_THEMES)) sel.append(new Option(v.name, k, false, k === st.theme));
+  cb.addEventListener('change', () => { audioInit(); st.on = cb.checked; applySound(); save(); });
+  rg.addEventListener('input', () => { audioInit(); st.vol = +rg.value; if (!st.on) { st.on = true; cb.checked = true; } applySound(); save(); });
+  sel.addEventListener('change', () => { audioInit(); st.theme = sel.value; if (!st.on) { st.on = true; cb.checked = true; } applySound(); save(); });
+  box.append(cb, lb, rg, document.createElement('span'), sel);
+}
+// 前回 ON にしてたら、最初にページをさわったときに鳴りはじめる
+addEventListener('pointerdown', () => { if (bgmState().on) audioInit(); }, { once: true });
+
+// =====================================================
+// 課題
+// =====================================================
+let tasks = [];
+function renderTasks() {
+  const ul = $('tasklist'); ul.textContent = '';
+  $('notask').hidden = tasks.length > 0;
+  for (const t of tasks) {
+    const li = document.createElement('li');
+    const due = new Date(t.due);
+    const ms = due - Date.now();
+    if (ms < 86400000) li.className = 'soon';
+    const cb = document.createElement('input'); cb.type = 'checkbox';
+    const tx = document.createElement('div');
+    tx.textContent = t.title;
+    const sm = document.createElement('span'); sm.className = 'due';
+    sm.textContent = isNaN(due) ? '' : `${due.getMonth() + 1}/${due.getDate()} ${String(due.getHours()).padStart(2, '0')}:${String(due.getMinutes()).padStart(2, '0')} まで`;
+    tx.append(sm);
+    cb.addEventListener('change', () => {
+      if (!cb.checked) return;
+      li.style.opacity = 0.4;
+      window.postMessage({ type: 'pixscope-task-done', id: t.id }, '*');
+      (S.doneLog[today()] = S.doneLog[today()] || []).push(t.title); save();
+      sayL('taskDone');
+      touch();
+    });
+    li.append(cb, tx); ul.append(li);
+  }
+}
+$('open-tasks').addEventListener('click', () => window.postMessage({ type: 'pixscope-open-tasks' }, '*'));
+
+// =====================================================
+// ショップ
+// =====================================================
+function shopRow(box, it, kind) {
+  const row = document.createElement('div'); row.className = 'item';
+  const ic = document.createElement('span'); ic.className = 'ico'; ic.textContent = it.icon;
+  const nm = document.createElement('span'); nm.className = 'nm';
+  nm.append(it.name);
+  const sm = document.createElement('div'); sm.className = 'muted';
+  const owned = S.owned.includes(it.id);
+  const onList = kind === 'wear' ? S.equip : (S.decorOn = S.decorOn || []);
+  const on = onList.includes(it.id);
+  sm.textContent = owned ? (on ? (kind === 'wear' ? '着てる' : '置いてる') : 'もってる') : `🪙 ${it.price}`;
+  nm.append(sm);
+  const b = document.createElement('button'); b.className = 'btn';
+  if (!owned) {
+    b.textContent = '交換';
+    b.disabled = S.points < it.price;
+    b.addEventListener('click', () => {
+      if (S.points < it.price) { sayL('noPoints'); return; }
+      S.points -= it.price; S.owned.push(it.id); onList.push(it.id);
+      save(); renderShop(); render();
+      sayL(kind === 'wear' ? 'wear' : 'decor');
+    });
+  } else {
+    b.textContent = on ? (kind === 'wear' ? 'はずす' : 'しまう') : (kind === 'wear' ? 'つける' : '置く');
+    b.addEventListener('click', () => {
+      const i = onList.indexOf(it.id);
+      if (i >= 0) onList.splice(i, 1); else onList.push(it.id);
+      if (kind === 'wear') sayL(i >= 0 ? 'unwear' : 'wear', 4500);
+      save(); renderShop();
+    });
+  }
+  row.append(ic, nm, b); box.append(row);
+}
+const shopOpen = { wear: true, decor: false, reward: false };
+function renderShop() {
+  const box = $('shop'); box.textContent = '';
+  for (const [kind, label, list] of [['wear', '👓 着るもの', ITEMS], ['decor', '🛋 模様がえ', DECOR]]) {
+    const det = document.createElement('details'); det.className = 'subfold'; det.open = shopOpen[kind];
+    det.addEventListener('toggle', () => { shopOpen[kind] = det.open; });
+    const sm = document.createElement('summary');
+    const have = list.filter((x) => S.owned.includes(x.id)).length;
+    sm.textContent = `${label}（${have}/${list.length}）`;
+    const inner = document.createElement('div');
+    for (const it of list) shopRow(inner, it, kind);
+    det.append(sm, inner); box.append(det);
+  }
+  renderRewardShop(box);
+  const can = [...ITEMS, ...DECOR].filter((x) => !S.owned.includes(x.id) && S.points >= x.price).length;
+  $('shop-sum').textContent = can ? `交換できるもの ${can}こ` : '';
+  $('shop-open').classList.toggle('badge', can > 0);
+  $('shop-open').title = can ? `ごほうびショップ（交換できるもの ${can}こ）` : 'ごほうびショップ';
+}
+// はじめは観葉植物とラグだけ置いてある
+function seedDecor() {
+  if (S.decorSeed) return;
+  S.owned = [...new Set([...(S.owned || []), 'plant', 'rug'])];
+  S.decorOn = [...new Set([...(S.decorOn || []), 'plant', 'rug'])];
+  S.decorSeed = true; save();
+}
+let shopPoints = -1;
+setInterval(() => { if (shopPoints !== S.points) { shopPoints = S.points; renderShop(); } }, 1000);
+
+// =====================================================
+// Pixscope 本体とのやりとり
+// =====================================================
+window.addEventListener('message', (e) => {
+  if (e.source !== window || !e.data || e.data.type !== 'pixscope-home-data') return;
+  const d = e.data;
+  if (d.theme) applyTheme(d.theme, 'dark' in d ? !!d.dark : undefined);
+  if (d.studyReplace && studyLoadedFromHost) {
+    // もう1台のPCの変更が届いた
+    S = Object.assign({}, DEFAULT, d.studyReplace);
+    renderSound(); renderShop(); render(); renderRoomAll();
+    if (AC) applySound();
+  }
+  if (d.addMemo && d.addMemo.id && !S.memos.some((m) => m.id === d.addMemo.id)) {
+    S.memos.push(d.addMemo); save();
+    if (roomMode === 'memo') renderMemos();
+    sayL('memoClip', 4000);
+  }
+  if (Array.isArray(d.tasks)) { tasks = d.tasks; renderTasks(); }
+  if (d.study && !studyLoadedFromHost) {
+    studyLoadedFromHost = true;
+    S = Object.assign({}, DEFAULT, d.study);
+    for (const k of ['focus', 'short', 'long']) $('s-' + k).value = S.settings[k];
+    if (!P.running) resetPomo(P.phase);
+    seedTimetable(); seedPortal(); seedPortal2(); seedDecor(); seedStart(); checkParty(true);
+    renderSound(); renderShop(); render(); renderRoomAll();
+    if (AC) applySound();
+  }
+});
+let studyLoadedFromHost = false;
+
+
+// 2026年度 秋学期の時間割（ポータルから）
+const PRESET_TT = {};
+function seedTimetable() {
+  // いまある「C:\\大学\\ロボットボランティア」フォルダを使う
+  const rv = S.timetable && S.timetable['3-5'];
+  if (rv && rv.name === 'ロボットボランティアⅣ' && !rv.folder && !S.rvFolderFixed) { rv.folder = 'ロボットボランティア'; S.rvFolderFixed = true; save(); }
+  if (S.ttSeeded || Object.keys(S.timetable || {}).length) return;
+  S.timetable = JSON.parse(JSON.stringify(PRESET_TT));
+  S.ttSeeded = true;
+  save();
+}
+
+// =====================================================
+// モード切りかえ
+// =====================================================
+let roomMode = 'study';
+function setRoomMode(m) {
+  if (m === 'diary') m = 'plan';
+  roomMode = m;
+  for (const b of document.querySelectorAll('#modes button')) b.classList.toggle('on', b.dataset.mode === m);
+  for (const p of document.querySelectorAll('.pane')) p.hidden = p.dataset.pane !== m;
+  try { localStorage.setItem('roomMode', m); } catch {}
+  if (m === 'memo') setMemoView(memoView);
+  if (m === 'plan') renderPlan();
+  if (m === 'goal') renderGoal();
+  if (typeof updateWide === 'function') updateWide();
+  touch();
+}
+for (const b of document.querySelectorAll('#modes button')) b.addEventListener('click', () => setRoomMode(b.dataset.mode));
+
+function ymd(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function parseYmd(k) { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); }
+const WD = ['日', '月', '火', '水', '木', '金', '土'];
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+// =====================================================
+// メモ
+// =====================================================
+let memoSel = null;
+function renderMemos() {
+  if (typeof memoView !== 'undefined' && memoView !== 'memo') return;
+  const q = $('memo-search').value.trim().toLowerCase();
+  const list = S.memos
+    .filter((m) => !q || (m.title + ' ' + m.body).toLowerCase().includes(q))
+    .sort((a, b) => (b.pinned - a.pinned) || (b.updated - a.updated));
+  const ul = $('memolist'); ul.textContent = '';
+  $('nomemo').hidden = S.memos.length > 0;
+  for (const m of list) {
+    const li = document.createElement('li');
+    if (m.id === memoSel) li.className = 'on';
+    li.textContent = (m.pinned ? '📌 ' : '') + (m.title || '（タイトルなし）');
+    const pv = document.createElement('span'); pv.className = 'pv';
+    const d = new Date(m.updated);
+    pv.textContent = `${d.getMonth() + 1}/${d.getDate()}　${m.body.replace(/\s+/g, ' ').slice(0, 40)}`;
+    li.append(pv);
+    li.addEventListener('click', () => openMemo(m.id));
+    ul.append(li);
+  }
+  const m = S.memos.find((x) => x.id === memoSel);
+  $('memo-editor').hidden = !m;
+  if (m) {
+    if (document.activeElement !== $('memo-title')) $('memo-title').value = m.title;
+    if (document.activeElement !== $('memo-body')) $('memo-body').value = m.body;
+    $('memo-pin').textContent = m.pinned ? '📌 ピンをはずす' : '📌 ピン';
+    const ml = $('memo-links'); ml.textContent = '';
+    for (const u of [...new Set(m.body.match(/https?:\/\/[^\s]+/g) || [])].slice(0, 5)) {
+      const a = Object.assign(document.createElement('a'), { href: u, target: '_blank', textContent: '🔗 ' + u });
+      ml.append(a);
+    }
+  }
+}
+function openMemo(id) { memoSel = id; renderMemos(); }
+$('memo-new').addEventListener('click', () => {
+  const m = { id: uid(), title: '', body: '', pinned: false, updated: Date.now() };
+  S.memos.push(m); memoSel = m.id; save(); renderMemos();
+  $('memo-title').focus();
+});
+let memoSay = 0;
+for (const id of ['memo-title', 'memo-body']) {
+  $(id).addEventListener('input', () => {
+    const m = S.memos.find((x) => x.id === memoSel); if (!m) return;
+    m.title = $('memo-title').value; m.body = $('memo-body').value; m.updated = Date.now();
+    save(); $('memo-saved').textContent = '保存したよ';
+    clearTimeout(memoSay);
+    memoSay = setTimeout(() => { $('memo-saved').textContent = ''; renderMemos(); }, 1200);
+  });
+}
+$('memo-search').addEventListener('input', renderMemos);
+$('memo-pin').addEventListener('click', () => {
+  const m = S.memos.find((x) => x.id === memoSel); if (!m) return;
+  m.pinned = !m.pinned; save(); renderMemos();
+});
+$('memo-del').addEventListener('click', () => {
+  const m = S.memos.find((x) => x.id === memoSel); if (!m) return;
+  if (!confirmDelete(m.id)) return;
+  S.memos = S.memos.filter((x) => x.id !== m.id); memoSel = null; save(); renderMemos();
+  sayL('memoDel', 3500);
+});
+// 「けす」は2回押したら消える（まちがって消さないように）
+let delArm = null, delTimer = 0;
+function confirmDelete(id) {
+  if (delArm === id) { delArm = null; $('memo-del').textContent = 'けす'; return true; }
+  delArm = id; $('memo-del').textContent = 'ほんとに消す？';
+  clearTimeout(delTimer);
+  delTimer = setTimeout(() => { delArm = null; $('memo-del').textContent = 'けす'; }, 3000);
+  return false;
+}
+
+// =====================================================
+// 予定（カレンダー・時間割）
+// =====================================================
+let calMonth = new Date(); calMonth.setDate(1);
+let selDay = today();
+let planView = 'cal';
+function classesOn(dateKey, withOnline = true) {
+  if (S.termEnd && dateKey > S.termEnd) return [];
+  const ov = (S.dayOverride || {})[dateKey];
+  if (ov && ov.none) return [];
+  if (ov && ov.classes) {
+    return ov.classes
+      .map((c) => {
+        const i = S.periods.findIndex((p) => c.time >= p[0] && c.time < p[1]);
+        return { period: i >= 0 ? i + 1 : 0, end: '', ...c };
+      })
+      .filter((c) => withOnline || !c.online)
+      .sort((a, b) => a.time.localeCompare(b.time));
+  }
+  const wd = ov && ov.as ? ov.as : parseYmd(dateKey).getDay();
+  const out = [];
+  S.periods.forEach((p, i) => {
+    const c = S.timetable[`${wd}-${i + 1}`];
+    if (c && c.name && (withOnline || !c.online)) out.push({ period: i + 1, time: p[0], end: p[1], ...c });
+  });
+  return out;
+}
+const pLabel = (c) => (c.period ? `${c.period}限` : c.time);
+// ポータルのカレンダーから（2026年12月〜2027年1月）：休みの日・ふりかえの日・特別な日程
+const PORTAL_OV = {};
+function seedPortal() {
+  if (S.portalSeed1) return;
+  S.dayOverride = Object.assign({}, PORTAL_OV, S.dayOverride || {});
+  for (const c of Object.values(S.timetable || {})) {
+    if (c.name === 'ロボット開発実験Ⅱ' && c.room === '8-102') c.room = '8-102／18-101';
+    if (c.name === '制御プログラミング' && c.room === '8-201') c.room = '8-201／8-202';
+  }
+  S.portalSeed1 = true;
+  save();
+}
+function seedPortal2() {
+  if (S.portalSeed2) return;
+  if (!S.termEnd) S.termEnd = '2027-01-22';
+  S.portalSeed2 = true;
+  save();
+}
+function ovLabel(k) {
+  const ov = (S.dayOverride || {})[k];
+  if (!ov) return '';
+  if (ov.none) return '授業なし';
+  if (ov.as) return `${WD[ov.as]}曜日の時間割`;
+  return '特別な日程';
+}
+function dueOn(dateKey) { return tasks.filter((t) => t.due && ymd(new Date(t.due)) === dateKey); }
+function eventsOn(dateKey) { return S.events.filter((e) => e.date === dateKey).sort((a, b) => (a.time || '99').localeCompare(b.time || '99')); }
+
+function renderPlan() {
+  renderAnniv();
+  updateWide();
+  $('p-cal').classList.toggle('on', planView === 'cal');
+  $('p-tt').classList.toggle('on', planView === 'tt');
+  $('cal-box').hidden = planView !== 'cal';
+  $('tt-box').hidden = planView !== 'tt';
+  if (planView === 'cal') renderCal(); else renderTT();
+  renderDay();
+}
+function renderCal() {
+  const y = calMonth.getFullYear(), mo = calMonth.getMonth();
+  $('cal-title').textContent = `${y}年 ${mo + 1}月`;
+  const box = $('cal'); box.textContent = '';
+  for (const w of WD) { const h = document.createElement('div'); h.className = 'wd'; h.textContent = w; box.append(h); }
+  const start = new Date(y, mo, 1 - new Date(y, mo, 1).getDay());
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(start); d.setDate(start.getDate() + i);
+    if (i >= 35 && d.getMonth() !== mo) break;
+    const k = ymd(d);
+    const b = document.createElement('button'); b.className = 'd';
+    if (d.getMonth() !== mo) b.classList.add('out');
+    if (k === today()) b.classList.add('today');
+    if (k === selDay) b.classList.add('sel');
+    b.textContent = d.getDate();
+    const dots = document.createElement('span'); dots.className = 'dots';
+    if (eventsOn(k).length) dots.append(Object.assign(document.createElement('i'), { className: 'dot ev' }));
+    if (dueOn(k).length) dots.append(Object.assign(document.createElement('i'), { className: 'dot due' }));
+    if ((S.dayOverride || {})[k]) b.title = ovLabel(k);
+    if ((S.dayOverride || {})[k] && (S.dayOverride[k].none)) b.classList.add('off');
+    if (classesOn(k, false).length) dots.append(Object.assign(document.createElement('i'), { className: 'dot cls' }));
+    b.append(dots);
+    if (S.diary[k] && S.diary[k].mood) { const m = document.createElement('span'); m.className = 'mood'; m.textContent = S.diary[k].mood; b.append(m); }
+    if (annivOn(k).length) { const m = document.createElement('span'); m.className = 'ann'; m.textContent = '🎂'; b.append(m); b.title = annivOn(k).map((a) => a.name).join('、'); }
+    b.addEventListener('click', () => { selDay = k; renderPlan(); });
+    box.append(b);
+  }
+}
+$('tt-sat').addEventListener('change', () => { S.ttSat = $('tt-sat').checked; save(); renderTT(); });
+// 時間割を見てるときは、右のパネルを広げる
+function updateWide() { document.querySelector('.main').classList.remove('wide'); }
+function renderTT() {
+  const box = $('tt'); box.textContent = '';
+  // 土曜日は、授業があるときか「土曜日も出す」にしたときだけ
+  const days = S.ttSat || Object.keys(S.timetable).some((k) => k.startsWith('6-') && S.timetable[k] && S.timetable[k].name) ? 6 : 5;
+  box.style.setProperty('--days', days);
+  $('tt-sat').checked = days === 6;
+  box.append(Object.assign(document.createElement('div'), { className: 'h' }));
+  for (let w = 1; w <= days; w++) box.append(Object.assign(document.createElement('div'), { className: 'h', textContent: WD[w] }));
+  const now = new Date(); const nowWd = now.getDay(); const hm = now.toTimeString().slice(0, 5);
+  S.periods.forEach((p, i) => {
+    const ph = document.createElement('div'); ph.className = 'p';
+    ph.innerHTML = '';
+    ph.append(`${i + 1}限`, document.createElement('br'), p[0]);
+    box.append(ph);
+    for (let w = 1; w <= days; w++) {
+      const key = `${w}-${i + 1}`;
+      const c = S.timetable[key];
+      const b = document.createElement('button'); b.className = 'c';
+      if (c && c.name) {
+        b.classList.add(c.online ? 'online' : 'has');
+        b.append(c.name);
+        if (c.online) b.append(Object.assign(document.createElement('span'), { className: 'rm', textContent: '🌐 遠隔' }));
+        else if (c.room) b.append(Object.assign(document.createElement('span'), { className: 'rm', textContent: c.room }));
+        if (w === nowWd && hm >= p[0] && hm <= p[1]) b.classList.add('now');
+      }
+      b.addEventListener('click', () => (c && c.name ? openClassPanel(key) : editClass(key)));
+      box.append(b);
+    }
+  });
+  const pv = $('periods'); pv.textContent = '';
+  S.periods.forEach((p, i) => {
+    const row = document.createElement('div');
+    const a = Object.assign(document.createElement('input'), { type: 'time', className: 'field', value: p[0] });
+    const z = Object.assign(document.createElement('input'), { type: 'time', className: 'field', value: p[1] });
+    a.addEventListener('change', () => { p[0] = a.value; save(); renderTT(); });
+    z.addEventListener('change', () => { p[1] = z.value; save(); renderTT(); });
+    row.append(`${i + 1}限`, a, '〜', z);
+    pv.append(row);
+  });
+}
+let ttKey = null;
+function editClass(key) {
+  const [w, p] = key.split('-').map(Number);
+  const c = S.timetable[key] || { name: '', room: '' };
+  ttKey = key;
+  if (clsKey) { clsKey = null; $('cls').hidden = true; }
+  $('tt-edit').hidden = false; $('tt-hint').hidden = true;
+  $('tt-edit-title').textContent = `${WD[w]}曜 ${p}限`;
+  $('tt-name').value = c.name; $('tt-room').value = c.room || ''; $('tt-online').checked = !!c.online; $('tt-folder').value = c.folder || '';
+  $('tt-name').focus();
+}
+function closeTT() { ttKey = null; $('tt-edit').hidden = true; $('tt-hint').hidden = false; }
+$('tt-save').addEventListener('click', () => {
+  if (!ttKey) return;
+  const name = $('tt-name').value.trim();
+  if (name) {
+    const folder = $('tt-folder').value.trim();
+    S.timetable[ttKey] = { name, room: $('tt-room').value.trim(), online: $('tt-online').checked, ...(folder ? { folder } : {}) };
+    // 同じ授業のほかのコマにも、フォルダ名をそろえる
+    for (const v of Object.values(S.timetable)) if (v.name === name) { if (folder) v.folder = folder; else delete v.folder; }
+  }
+  else delete S.timetable[ttKey];
+  save(); closeTT(); renderPlan();
+});
+$('tt-clear').addEventListener('click', () => { if (ttKey) { delete S.timetable[ttKey]; save(); } closeTT(); renderPlan(); });
+$('tt-cancel').addEventListener('click', closeTT);
+for (const id of ['tt-name', 'tt-room']) $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) $('tt-save').click(); });
+function renderDay() {
+  const d = parseYmd(selDay);
+  $('day-title').textContent = `${d.getMonth() + 1}/${d.getDate()}（${WD[d.getDay()]}）${selDay === today() ? ' 今日' : ''}`;
+  const ov = (S.dayOverride || {})[selDay];
+  $('day-ov').value = !ov ? '' : ov.none ? 'none' : ov.as ? String(ov.as) : 'custom';
+  const ul = $('daylist'); ul.textContent = '';
+  const items = [];
+  const wdSel = parseYmd(selDay).getDay();
+  for (const c of classesOn(selDay)) items.push({ time: c.time, text: `${c.period ? c.period + '限 ' : ''}${c.name}${c.online ? '（遠隔）' : c.room ? '（' + c.room + '）' : ''}`, kind: c.online ? '🌐' : '🏫', dim: c.online, cls: `${wdSel}-${c.period}` });
+  for (const e of eventsOn(selDay)) items.push({ time: e.time, text: e.title, kind: '📌', id: e.id });
+  for (const t of dueOn(selDay)) items.push({ time: new Date(t.due).toTimeString().slice(0, 5), text: t.title + ' しめきり', kind: '⏰' });
+  for (const a of annivOn(selDay)) items.push({ time: '', text: a.name, kind: '🎂' });
+  items.sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
+  if (!items.length) ul.append(Object.assign(document.createElement('li'), { className: 'muted', textContent: 'この日はなにもないよ' }));
+  for (const it of items) {
+    const li = document.createElement('li');
+    li.append(Object.assign(document.createElement('span'), { className: 'kind', textContent: it.kind }),
+      Object.assign(document.createElement('span'), { className: 'tm', textContent: it.time || '' }),
+      Object.assign(document.createElement('span'), { textContent: it.text }));
+    if (it.dim) li.style.opacity = 0.55;
+    if (it.cls && !(S.dayOverride || {})[selDay]) { li.classList.add('click'); li.title = 'この授業のファイルを見る'; li.addEventListener('click', () => { planView = 'tt'; renderPlan(); openClassPanel(it.cls); }); }
+    if (it.id) {
+      const x = Object.assign(document.createElement('button'), { className: 'x', textContent: '✕', title: '消す' });
+      x.addEventListener('click', () => { S.events = S.events.filter((e) => e.id !== it.id); save(); renderPlan(); });
+      li.append(x);
+    }
+    ul.append(li);
+  }
+  diaryDay = selDay; renderDiary();
+}
+$('day-ov').addEventListener('change', () => {
+  const v = $('day-ov').value;
+  S.dayOverride = S.dayOverride || {};
+  if (!v) delete S.dayOverride[selDay];
+  else if (v === 'none') S.dayOverride[selDay] = { none: true };
+  else if (v !== 'custom') S.dayOverride[selDay] = { as: +v };
+  save(); renderPlan();
+});
+$('ev-add').addEventListener('click', addEvent);
+$('ev-title').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) addEvent(); });
+function addEvent() {
+  const title = $('ev-title').value.trim(); if (!title) return;
+  S.events.push({ id: uid(), date: selDay, time: $('ev-time').value, title });
+  $('ev-title').value = ''; save(); renderPlan();
+  sayL('event', 3500);
+}
+$('p-cal').addEventListener('click', () => { planView = 'cal'; renderPlan(); });
+$('p-tt').addEventListener('click', () => { planView = 'tt'; renderPlan(); });
+$('cal-prev').addEventListener('click', () => { calMonth.setMonth(calMonth.getMonth() - 1); renderPlan(); });
+$('cal-next').addEventListener('click', () => { calMonth.setMonth(calMonth.getMonth() + 1); renderPlan(); });
+
+
+// =====================================================
+// 授業ごとのフォルダ（Pixscope 本体にお願いして読み書きする）
+// =====================================================
+let fsReq = 0;
+const fsWait = new Map();
+function fsCall(op, ...args) {
+  return new Promise((resolve) => {
+    const reqId = ++fsReq;
+    fsWait.set(reqId, resolve);
+    window.postMessage({ type: 'pixscope-room-fs', reqId, op, args }, '*');
+    setTimeout(() => { if (fsWait.has(reqId)) { fsWait.delete(reqId); resolve(null); } }, 8000);
+  });
+}
+window.addEventListener('message', (e) => {
+  if (e.source !== window || !e.data) return;
+  if (e.data.type === 'pixscope-room-fs-res' && fsWait.has(e.data.reqId)) {
+    fsWait.get(e.data.reqId)(e.data.result); fsWait.delete(e.data.reqId);
+  }
+  if (e.data.type === 'pixscope-room-drop' && clsKey) addToClass(e.data.paths);
+});
+let clsKey = null;
+function clsName() { const c = S.timetable[clsKey]; return c ? c.folder || c.name : ''; }
+function openClassPanel(key) {
+  clsKey = key; closeTT();
+  const c = S.timetable[key]; if (!c) return;
+  const [w, p] = key.split('-').map(Number);
+  $('cls').hidden = false; $('tt-hint').hidden = true;
+  $('cls-name').textContent = c.name;
+  $('cls-room').textContent = `${WD[w]}曜${p}限・${c.online ? '遠隔' : c.room || ''}`;
+  loadClassFiles();
+}
+function closeClassPanel() { clsKey = null; $('cls').hidden = true; $('tt-hint').hidden = false; }
+const ICON = { pdf: '📕', ppt: '📙', pptx: '📙', doc: '📘', docx: '📘', xls: '📗', xlsx: '📗', csv: '📗', zip: '🗜', png: '🖼', jpg: '🖼', jpeg: '🖼', txt: '📄', py: '🐍', c: '💾', cpp: '💾', ino: '💾', m: '💾' };
+async function loadClassFiles() {
+  const ul = $('cls-files'); ul.textContent = '';
+  const name = clsName();
+  const list = await fsCall('files', name);
+  if (name !== clsName()) return;
+  if (list === null) { ul.append(Object.assign(document.createElement('li'), { className: 'muted', textContent: '授業のファイルは、PCのPixscopeで見られるよ' })); return; }
+  if (!list.length) { ul.append(Object.assign(document.createElement('li'), { className: 'muted', textContent: 'まだファイルはないよ' })); return; }
+  for (const f of list) {
+    const li = document.createElement('li');
+    const ext = (f.name.split('.').pop() || '').toLowerCase();
+    const d = new Date(f.mtime);
+    li.append(Object.assign(document.createElement('span'), { textContent: f.dir ? '📁' : ICON[ext] || '📄' }),
+      Object.assign(document.createElement('span'), { className: 'fn', textContent: f.name, title: f.name }),
+      Object.assign(document.createElement('span'), { className: 'fd', textContent: `${d.getMonth() + 1}/${d.getDate()}` }));
+    li.addEventListener('click', () => fsCall('open', name, f.name));
+    ul.append(li);
+  }
+}
+async function addToClass(paths) {
+  const name = clsName(); if (!name || !paths.length) return;
+  const n = await fsCall('addPaths', name, paths);
+  if (n) { say(`${name}のフォルダに${n}こ入れておいたよ`, 'soft', 4000); loadClassFiles(); }
+}
+$('cls-close').addEventListener('click', closeClassPanel);
+$('cls-folder').addEventListener('click', () => fsCall('openFolder', clsName()));
+$('cls-edit').addEventListener('click', () => { const k = clsKey; closeClassPanel(); editClass(k); });
+$('cls-add').addEventListener('click', async () => {
+  const name = clsName();
+  const n = await fsCall('pickAdd', name);
+  if (n) { say(`${name}のフォルダに${n}こ入れておいたよ`, 'soft', 4000); loadClassFiles(); }
+});
+const drop = $('cls-drop');
+for (const ev of ['dragenter', 'dragover']) document.addEventListener(ev, (e) => { if (clsKey) { e.preventDefault(); drop.classList.add('over'); } });
+document.addEventListener('dragleave', (e) => { if (!e.relatedTarget) drop.classList.remove('over'); });
+document.addEventListener('drop', (e) => { if (clsKey) e.preventDefault(); drop.classList.remove('over'); });
+async function showRoot() { const r = await fsCall('root'); $('root-path').textContent = r || '（PCのPixscopeで見られるよ）'; }
+$('root-pick').addEventListener('click', async () => { const r = await fsCall('pickRoot'); if (r) $('root-path').textContent = r; if (clsKey) loadClassFiles(); });
+document.querySelector('.periods').addEventListener('toggle', (e) => { if (e.target.open) { showRoot(); $('term-end').value = S.termEnd || ''; } });
+$('term-end').addEventListener('change', () => { S.termEnd = $('term-end').value || ''; save(); renderPlan(); });
+
+
+// =====================================================
+// 作品ログ（本・映画・アニメ・ドラマ・ゲーム）
+// =====================================================
+const KINDS = [['book', '📖 本'], ['movie', '🎬 映画'], ['anime', '📺 アニメ'], ['drama', '📺 ドラマ'], ['game', '🎮 ゲーム'], ['other', '✨ そのほか']];
+const STATUS = [['want', '気になる'], ['doing', 'とちゅう'], ['done', 'おわった']];
+let memoView = 'memo', wFilter = 'all';
+for (const [k, l] of KINDS) $('w-kind').append(new Option(l.replace(/^\S+ /, ''), k));
+function setMemoView(v) {
+  memoView = v;
+  $('mm-memo').classList.toggle('on', v === 'memo'); $('mm-works').classList.toggle('on', v === 'works'); $('mm-tasks').classList.toggle('on', v === 'tasks');
+  $('memo-list-card').hidden = v !== 'memo'; $('works-card').hidden = v !== 'works'; $('tasks-card').hidden = v !== 'tasks';
+  if (v === 'tasks') renderTasks();
+  if (v !== 'memo') $('memo-editor').hidden = true; else renderMemos();
+  if (v === 'works') renderWorks();
+  try { localStorage.setItem('memoView', v); } catch {}
+}
+$('mm-memo').addEventListener('click', () => setMemoView('memo'));
+$('mm-works').addEventListener('click', () => setMemoView('works'));
+$('mm-tasks').addEventListener('click', () => setMemoView('tasks'));
+try { const v = localStorage.getItem('memoView'); if (['works', 'tasks'].includes(v)) memoView = v; } catch {}
+function renderWorks() {
+  S.works = S.works || [];
+  const fb = $('w-filter'); fb.textContent = '';
+  for (const [k, l] of [['all', 'ぜんぶ'], ...KINDS, ['want', '気になる']]) {
+    const b = Object.assign(document.createElement('button'), { textContent: l });
+    if (wFilter === k) b.classList.add('on');
+    b.addEventListener('click', () => { wFilter = k; renderWorks(); });
+    fb.append(b);
+  }
+  const list = S.works
+    .filter((w) => wFilter === 'all' || w.kind === wFilter || (wFilter === 'want' && w.status === 'want'))
+    .sort((a, b) => b.updated - a.updated);
+  $('noworks').hidden = S.works.length > 0;
+  const done = S.works.filter((w) => w.status === 'done').length;
+  $('works-count').textContent = S.works.length ? `おわった ${done} / ぜんぶ ${S.works.length}` : '';
+  const ul = $('works'); ul.textContent = '';
+  for (const w of list) {
+    const li = document.createElement('li');
+    const top = document.createElement('div'); top.className = 'top';
+    const kind = KINDS.find((k) => k[0] === w.kind) || KINDS[5];
+    top.append(Object.assign(document.createElement('span'), { textContent: kind[1].split(' ')[0] }));
+    const tt = Object.assign(document.createElement('span'), { className: 'tt', textContent: w.title, title: 'クリックで感想を書く' });
+    top.append(tt);
+    const st = document.createElement('span'); st.className = 'stars';
+    for (let i = 1; i <= 5; i++) {
+      const b = Object.assign(document.createElement('button'), { textContent: i <= (w.rating || 0) ? '★' : '☆', title: `${i}` });
+      b.addEventListener('click', () => {
+        const before = w.rating || 0;
+        w.rating = before === i ? 0 : i; w.updated = Date.now(); if (w.rating && w.status === 'want') w.status = 'done';
+        save(); renderWorks();
+        if (w.rating === 5 && before !== 5) say(`★5なんだ。わたしも${w.kind === 'book' ? '読んで' : w.kind === 'game' ? 'やって' : '観て'}みようかな`, 'soft', 5000);
+        else if (w.rating && w.rating <= 2 && before !== w.rating) say('あんまりだった？ そういうときもあるよね', 'hm', 4500);
+      });
+      st.append(b);
+    }
+    top.append(st);
+    const meta = document.createElement('div'); meta.className = 'meta';
+    const sel = document.createElement('select');
+    for (const [k, l] of STATUS) sel.append(new Option(l, k, false, w.status === k));
+    sel.addEventListener('change', () => {
+      w.status = sel.value; w.updated = Date.now();
+      if (w.status === 'done') { w.doneAt = today(); say(`「${w.title}」、おわったんだ。どうだった？`, 'soft', 5000); }
+      save(); renderWorks();
+    });
+    const d = w.doneAt ? parseYmd(w.doneAt) : null;
+    meta.append(sel, d ? `${d.getMonth() + 1}/${d.getDate()}` : '');
+    const x = Object.assign(document.createElement('button'), { className: 'x', textContent: '✕', title: '消す' });
+    x.addEventListener('click', () => { if (x.dataset.arm) { S.works = S.works.filter((v) => v !== w); save(); renderWorks(); } else { x.dataset.arm = 1; x.textContent = 'ほんとに消す？'; setTimeout(() => { delete x.dataset.arm; x.textContent = '✕'; }, 3000); } });
+    meta.append(x);
+    li.append(top, meta);
+    const note = Object.assign(document.createElement('textarea'), { className: 'field', rows: 2, placeholder: 'ひとこと感想', value: w.note || '' });
+    note.hidden = !w.note && !w.open;
+    note.addEventListener('input', () => { w.note = note.value; save(); });
+    tt.addEventListener('click', () => { w.open = !w.open; note.hidden = !w.open && !w.note; if (!note.hidden) note.focus(); });
+    li.append(note);
+    ul.append(li);
+  }
+}
+const WORK_LINES = {
+  book: ['それ、わたしも気になってた', '読みおわったら、どうだったか教えてね'],
+  movie: ['映画いいね。紅茶いれて観たいな'],
+  anime: ['アニメもいいよね。何話まで観た？'],
+  drama: ['ドラマ、続きが気になるやつだ'],
+  game: ['ゲームか。やりすぎないようにね'],
+  other: ['メモしておいたよ'],
+};
+function addWork() {
+  const title = $('w-title').value.trim(); if (!title) return;
+  const kind = $('w-kind').value;
+  S.works = S.works || [];
+  S.works.push({ id: uid(), title, kind, status: 'want', rating: 0, note: '', updated: Date.now() });
+  $('w-title').value = ''; save(); renderWorks();
+  const l = WORK_LINES[kind]; say(l[Math.floor(Math.random() * l.length)], 'soft', 4500);
+}
+$('w-add').addEventListener('click', addWork);
+$('w-title').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) addWork(); });
+
+// =====================================================
+// 記念日
+// =====================================================
+function annivOn(k) {
+  const md = k.slice(5);
+  const out = (S.anniv || []).filter((a) => a.date.slice(5) === md).map((a) => ({ ...a, years: +k.slice(0, 4) - +a.date.slice(0, 4) }));
+  if (S.startDate) {
+    const days = Math.round((parseYmd(k) - parseYmd(S.startDate)) / 86400000);
+    if (days > 0 && (days % 100 === 0 || (k.slice(5) === S.startDate.slice(5) && days >= 365))) out.push({ id: 'room', name: days % 100 === 0 ? `Nookをはじめて${days}日` : 'Nookをはじめた日', room: true, years: +k.slice(0, 4) - +S.startDate.slice(0, 4) });
+  }
+  return out;
+}
+function nextAnniv() {
+  const d = new Date();
+  for (let i = 0; i < 370; i++) { const k = ymd(d); const a = annivOn(k); if (a.length) return [k, a[0], i]; d.setDate(d.getDate() + 1); }
+  return null;
+}
+function renderAnniv() {
+  S.anniv = S.anniv || [];
+  const ul = $('anniv-list'); ul.textContent = '';
+  if (S.startDate) {
+    const sd = parseYmd(S.startDate);
+    ul.append(Object.assign(document.createElement('li'), { className: 'muted', textContent: `🏠 Nookをはじめた日：${sd.getFullYear()}/${sd.getMonth() + 1}/${sd.getDate()}` }));
+  }
+  for (const a of [...S.anniv].sort((x, y) => x.date.slice(5).localeCompare(y.date.slice(5)))) {
+    const li = document.createElement('li');
+    const d = parseYmd(a.date);
+    li.append(Object.assign(document.createElement('span'), { className: 'kind', textContent: '🎂' }),
+      Object.assign(document.createElement('span'), { className: 'tm', textContent: `${d.getMonth() + 1}/${d.getDate()}` }),
+      Object.assign(document.createElement('span'), { textContent: a.name }));
+    const x = Object.assign(document.createElement('button'), { className: 'x', textContent: '✕', title: '消す' });
+    x.addEventListener('click', () => { S.anniv = S.anniv.filter((v) => v.id !== a.id); save(); renderAnniv(); renderPlan(); });
+    li.append(x); ul.append(li);
+  }
+  const n = nextAnniv();
+  $('anniv-next').textContent = n ? (n[2] === 0 ? `今日は「${n[1].name}」！` : `つぎ：${n[1].name}（あと${n[2]}日）`) : '';
+}
+$('an-add').addEventListener('click', () => {
+  const name = $('an-name').value.trim(), date = $('an-date').value;
+  if (!name || !date) return;
+  S.anniv = S.anniv || []; S.anniv.push({ id: uid(), name, date });
+  $('an-name').value = ''; save(); renderAnniv(); renderPlan();
+  say('ちゃんと覚えておくね', 'soft', 4000);
+});
+function seedStart() { if (!S.startDate) { S.startDate = today(); save(); } }
+// 記念日の日は、お祝い
+let partyToday = false;
+function checkParty(greet) {
+  const a = annivOn(today());
+  partyToday = a.length > 0;
+  if (partyToday && greet) {
+    const x = a[0];
+    const line = /誕生日/.test(x.name) ? `${x.name.replace(/^わたしの|^きみの/, 'きみの')}、おめでとう。…ケーキ、用意しておいたよ` : x.room ? `今日で${x.name}だって。これからもよろしくね` : `今日は「${x.name}」だね。おめでとう`;
+    setTimeout(() => say(line, 'shy', 9000), 4500);
+  }
+}
+const confetti = Array.from({ length: 18 }, () => ({ x: Math.random() * 150, y: Math.random() * 98, v: 0.15 + Math.random() * 0.2, c: ['#d66050', '#f6ce52', '#6e96d2', '#78a85a', '#f0aab4'][Math.floor(Math.random() * 5)] }));
+function drawParty(t) {
+  if (!partyToday) return;
+  // 机の上のケーキ
+  px(['....Y....', '....R....', '.OOOOOOO.', 'OWPWWPWWO', 'OPPPPPPPO', 'OnnnnnnnO', 'OOOOOOOOO'], CHAR.x + 2, CHAR.y + 24, { Y: '#f6ce52', R: '#d66050', O: '#4a3328', W: '#fffcf0', P: '#f0aab4', n: '#c49668' });
+  for (const c of confetti) {
+    c.y += c.v; c.x += Math.sin(t / 600 + c.v * 40) * 0.1;
+    if (c.y > 98) { c.y = -2; c.x = Math.random() * 150; }
+    ctx.fillStyle = c.c; ctx.fillRect(Math.round(c.x), Math.round(c.y), 1, 1);
+  }
+}
+
+// =====================================================
+// 日記
+// =====================================================
+const MOODS = [['😆', '楽しい'], ['😊', '少し楽しい'], ['😐', 'ふつう'], ['😟', '少し悲しい'], ['😢', '悲しい']];
+let diaryDay = today();
+function goDay(x) {
+  selDay = diaryDay = x;
+  const d = parseYmd(x); calMonth = new Date(d.getFullYear(), d.getMonth(), 1);
+  renderPlan();
+}
+function renderDiary() {
+  const k = diaryDay;
+  const future = k > today();
+  $('diarybox').hidden = future; $('dy-future').hidden = !future;
+  const dd = parseYmd(k);
+  $('dy-title').textContent = `📓 ${dd.getMonth() + 1}/${dd.getDate()}（${WD[dd.getDay()]}）${k === today() ? ' 今日' : ''}`;
+  $('dy-today').hidden = k === today();
+  // これまでの日記
+  const dl = $('dy-list'); dl.textContent = '';
+  const keys = Object.keys(S.diary).filter((x) => S.diary[x] && (S.diary[x].text || S.diary[x].mood)).sort().reverse().slice(0, 60);
+  for (const x of keys) {
+    const e2 = S.diary[x]; const d2 = parseYmd(x);
+    const l = document.createElement('li');
+    l.append(Object.assign(document.createElement('span'), { className: 'dt', textContent: `${d2.getMonth() + 1}/${d2.getDate()}（${WD[d2.getDay()]}）${e2.mood || ''}` }), document.createElement('br'), (e2.text || '').replace(/\s+/g, ' ').slice(0, 60));
+    l.addEventListener('click', () => goDay(x));
+    dl.append(l);
+  }
+  if (!keys.length) dl.append(Object.assign(document.createElement('li'), { className: 'muted', textContent: 'まだ日記はないよ' }));
+  const e = S.diary[k] || {};
+  const mb = $('moods'); mb.textContent = '';
+  for (const [m, label] of MOODS) {
+    const b = document.createElement('button');
+    b.append(Object.assign(document.createElement('span'), { className: 'mi', textContent: m }));
+    b.title = label;
+    if (e.mood === m) b.classList.add('on');
+    b.addEventListener('click', () => {
+      const ent = S.diary[k] || (S.diary[k] = { text: '', mood: '' });
+      ent.mood = ent.mood === m ? '' : m; save(); renderDiary();
+    });
+    mb.append(b);
+  }
+  if (document.activeElement !== $('dy-text')) $('dy-text').value = e.text || '';
+  $('dy-saved').textContent = e.fixed ? '確定ずみ ✓' : '';
+  $('dy-ok').textContent = e.fixed ? 'もう一回確定' : '確定';
+  const auto = $('dy-auto'); auto.textContent = '';
+  const min = S.log[k] || 0;
+  if (min) auto.append(Object.assign(document.createElement('li'), { textContent: `📚 勉強 ${min}分` + (S.pomo.date === k && S.pomo.count ? `（🍅×${S.pomo.count}）` : '') }));
+  for (const t of S.doneLog[k] || []) auto.append(Object.assign(document.createElement('li'), { textContent: `✅ ${t}` }));
+}
+$('dy-prev').addEventListener('click', () => goDay(addDays(diaryDay, -1)));
+$('dy-next').addEventListener('click', () => goDay(addDays(diaryDay, 1)));
+$('dy-today').addEventListener('click', () => goDay(today()));
+$('dy-text').addEventListener('input', () => {
+  const ent = S.diary[diaryDay] || (S.diary[diaryDay] = { text: '', mood: '' });
+  ent.text = $('dy-text').value; save();
+  $('dy-saved').textContent = '';
+});
+// 「確定」を押すと、あの子がひとこと返してくれる
+const DIARY_LINES = {
+  '😆': [['楽しい日だったんだね。読んでて、わたしもうれしくなったよ', 'soft'], ['いい1日だったね。この日のこと、ちゃんと残しておくね', 'soft']],
+  '😊': [['ちょっといい日だったんだね。そういう日、大事だよね', 'soft'], ['おだやかな日だったみたいだね。よかった', 'soft']],
+  '😐': [['ふつうの日も、あとで読み返すとちょっと楽しいんだよ', 'normal'], ['今日もおつかれさま。ちゃんと書けて、えらいね', 'normal']],
+  '😟': [['ちょっとしんどかった？ 今日は早めに休んでね', 'hm'], ['書いてくれてありがとう。あったかい紅茶でも、いれようか', 'hm']],
+  '😢': [['話してくれてありがとう。今日はもう、ゆっくりしようね', 'hm'], ['つらい日もあるよね。わたしは、ここにいるからね', 'hm']],
+  '': [['今日のこと、ちゃんと残しておくね', 'soft'], ['書いてくれてありがとう。しまっておくね', 'soft']],
+};
+$('dy-ok').addEventListener('click', () => {
+  const ent = S.diary[diaryDay] || (S.diary[diaryDay] = { text: '', mood: '' });
+  ent.text = $('dy-text').value;
+  if (!ent.text.trim() && !ent.mood) { say('なにか書いてから、押してね', 'hm', 3500); return; }
+  ent.fixed = Date.now(); save();
+  $('dy-saved').textContent = '確定したよ ✓';
+  lastType = Date.now(); lastTypeId = 'dy-text';   // 日記を書くポーズ
+  touch();
+  renderDiary();
+  if (diaryDay !== today()) { say(`${md(diaryDay)}の日記、しまっておいたね`, 'soft', 5000); return; }
+  const list = DIARY_LINES[ent.mood || ''] || DIARY_LINES[''];
+  const [t, f] = list[Math.floor(Math.random() * list.length)];
+  say(t, f, 8000);
+});
+
+function renderRoomAll() {
+  normMistakes();
+  if (roomMode === 'memo') renderMemos();
+  if (roomMode === 'plan') renderPlan();
+  if (roomMode === 'goal') renderGoal();
+  renderGoalToday();
+}
+
+// =====================================================
+// 授業や予定の前に声をかける（通知は Pixscope 本体が出す）
+// =====================================================
+const said = new Set();
+function upcomingCheck() {
+  const now = new Date(); const k = today();
+  const mins = (hm) => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
+  const cur = now.getHours() * 60 + now.getMinutes();
+  for (const c of classesOn(k, false)) {
+    const left = mins(c.time) - cur;
+    const id = `c-${k}-${c.time}`;
+    if (left <= 10 && left >= 0 && !said.has(id)) {
+      said.add(id);
+      say(`そろそろ${c.period ? c.period + '限の' : ''}${c.name}だよ${c.room ? '。教室は' + c.room : ''}`, 'normal', 9000);
+    }
+  }
+  for (const e of eventsOn(k)) {
+    if (!e.time) continue;
+    const left = mins(e.time) - cur;
+    const id = `e-${e.id}`;
+    if (left <= 0 && left > -5 && !said.has(id)) { said.add(id); say(`${e.title}の時間だよ`, 'normal', 9000); }
+  }
+}
+setInterval(upcomingCheck, 30000);
+
+function nextClass() {
+  const hm = new Date().toTimeString().slice(0, 5);
+  return classesOn(today(), false).find((c) => c.time > hm);
+}
+// 朝のあいさつ：今日の授業と天気
+function morningLine() {
+  const cl = classesOn(today(), false);
+  let line = '';
+  if (cl.length) line = `今日は${pLabel(cl[0])}からだよ`;
+  else if (ovLabel(today()) === '授業なし' || (S.termEnd && today() > S.termEnd && today() <= ymd(new Date(parseYmd(S.termEnd).getTime() + 14 * 86400000)))) line = '今日は授業がない日だよ';
+  else if ((S.dayOverride || {})[today()] && S.dayOverride[today()].as) line = `今日は${ovLabel(today())}だよ`;
+  const k = wxKind();
+  if (k === 'rain' || k === 'storm') line += (line ? '。' : '') + '雨だから、傘を忘れないでね';
+  else if (k === 'snow') line += (line ? '。' : '') + '雪みたい。あったかくしてね';
+  return line;
+}
+
+
+// =====================================================
+// 今日のまとめ・1週間のふりかえり
+// =====================================================
+function li(text) { return Object.assign(document.createElement('li'), { textContent: text }); }
+function openSummary() {
+  const now = new Date(); const k = today();
+  $('sum-title').textContent = `${now.getMonth() + 1}/${now.getDate()}（${WD[now.getDay()]}）のまとめ`;
+  const min = S.log[k] || 0;
+  const pom = S.pomo.date === k ? S.pomo.count : 0;
+  const done = S.doneLog[k] || [];
+  let line;
+  if (min >= 120) line = `今日は${min}分もがんばったね。ゆっくり休んでね`;
+  else if (min >= 30) line = `今日は${min}分。ちょっとずつでも、ちゃんと進んでるよ`;
+  else if (min > 0) line = `今日は${min}分。少しでもやれたの、えらいよ`;
+  else line = '今日はゆっくりできた？ 休むのも大事だよ';
+  $('sum-line').textContent = line;
+  const t = $('sum-today'); t.textContent = '';
+  t.append(li(`📚 勉強 ${min}分${pom ? `（🍅×${pom}）` : ''}`));
+  for (const x of done) t.append(li(`✅ ${x}`));
+  const dy = S.diary[k];
+  t.append(li(dy && (dy.text || dy.mood) ? `📓 ${dy.mood || ''} ${dy.text || ''}`.trim() : '📓 日記はまだだよ'));
+  // あした
+  const tm = new Date(now); tm.setDate(now.getDate() + 1); const tk = ymd(tm);
+  const tw = $('sum-tomorrow'); tw.textContent = '';
+  const cl = classesOn(tk, false);
+  if (cl.length) tw.append(li(`🏫 ${pLabel(cl[0])} ${cl[0].name}${cl[0].room ? '（' + cl[0].room + '）' : ''} から`));
+  else tw.append(li('🏫 対面の授業はないよ'));
+  for (const e of eventsOn(tk)) tw.append(li(`📌 ${e.time ? e.time + ' ' : ''}${e.title}`));
+  const soon = tasks.filter((x) => { const ms = new Date(x.due) - now; return ms > 0 && ms < 2 * 86400000; });
+  for (const x of soon) { const d = new Date(x.due); tw.append(li(`⏰ ${x.title}（${d.getMonth() + 1}/${d.getDate()} ${d.toTimeString().slice(0, 5)}）`)); }
+  // 1週間
+  const bars = $('sum-bars'); bars.textContent = '';
+  const vals = [];
+  for (let i = 6; i >= 0; i--) { const d = new Date(now); d.setDate(now.getDate() - i); vals.push([d, S.log[ymd(d)] || 0]); }
+  const max = Math.max(60, ...vals.map((v) => v[1]));
+  for (const [d, v] of vals) {
+    const b = document.createElement('div'); b.className = 'b' + (ymd(d) === k ? ' today' : '');
+    b.append(Object.assign(document.createElement('span'), { className: 'v', textContent: v ? v + '分' : '' }));
+    const bar = document.createElement('div'); bar.className = 'bar'; bar.style.height = Math.round((v / max) * 80) + '%';
+    b.append(bar, Object.assign(document.createElement('span'), { textContent: WD[d.getDay()] }));
+    bars.append(b);
+  }
+  const week = vals.reduce((a, v) => a + v[1], 0);
+  let prev = 0;
+  for (let i = 7; i < 14; i++) { const d = new Date(now); d.setDate(now.getDate() - i); prev += S.log[ymd(d)] || 0; }
+  $('sum-week').textContent = `この1週間で ${Math.floor(week / 60)}時間${week % 60}分` + (prev ? `（先週は ${Math.floor(prev / 60)}時間${prev % 60}分）` : '');
+  goalSummary();
+  $('sum').hidden = false;
+  S.sumShown = k; save();
+}
+$('sum-open').addEventListener('click', openSummary);
+// ヘッダーの「音」「ショップ」は、ボタンの下に小さく開く
+function togglePop(id) {
+  $(id).hidden = !$(id).hidden;
+  if (id === 'pop-shop' && !$(id).hidden) renderShop();
+  touch();
+}
+$('shop-open').addEventListener('click', (e) => { e.stopPropagation(); togglePop('pop-shop'); });
+document.addEventListener('click', (e) => {
+  if (!$('pop-shop').hidden && !e.composedPath().includes($('pop-shop'))) $('pop-shop').hidden = true;
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('pop-shop').hidden = true; });
+$('set-open').addEventListener('click', () => { audioInit(); renderSound(); renderAnniv(); renderReset(); $('set').hidden = false; touch(); });
+// 記録をなおす
+function renderReset() {
+  const min = S.log[today()] || 0, pom = todayPomos();
+  $('rs-info').textContent = `今日の勉強：${min}分${pom ? `・🍅×${pom}` : ''}／いまのポイント：${S.points}`;
+}
+function armBtn(b, label, fn) {
+  if (b.dataset.arm !== '1') {
+    b.dataset.arm = '1'; const old = b.textContent; b.textContent = label;
+    setTimeout(() => { if (b.dataset.arm === '1') { b.dataset.arm = ''; b.textContent = old; } }, 3500);
+    return;
+  }
+  b.dataset.arm = ''; fn();
+}
+$('rs-today').addEventListener('click', () => armBtn($('rs-today'), 'ほんとうに？（もう一回）', () => {
+  // 今日の分でもらったポイント（1分1ポイント＋ポモドーロ1回5ポイント）も引く
+  if (P.running || SW.running) { say('タイマーを止めてからにしてね', 'hm', 4000); $('rs-today').textContent = '今日の勉強をなかったことにする'; return; }
+  const min = S.log[today()] || 0, pom = todayPomos();
+  S.points = Math.max(0, S.points - min - pom * 5);
+  S.log[today()] = 0; S.pomo = { date: today(), count: 0 }; studyCarry = 0;
+  SW.acc = 0; save(); render(); renderReset(); renderShop();
+  $('rs-today').textContent = '今日の勉強をなかったことにする';
+  say('今日の記録、もとにもどしておいたよ', 'soft', 5000);
+}));
+$('rs-points').addEventListener('click', () => armBtn($('rs-points'), 'ほんとうに？（もう一回）', () => {
+  S.points = 0; save(); render(); renderReset(); renderShop();
+  $('rs-points').textContent = 'ポイントを0にする';
+  say('ポイント、0にしておいたよ', 'normal', 4000);
+}));
+$('set-close').addEventListener('click', () => { $('set').hidden = true; });
+$('set').addEventListener('click', (e) => { if (e.target === $('set')) $('set').hidden = true; });
+
+$('sum-close').addEventListener('click', () => { $('sum').hidden = true; });
+$('sum').addEventListener('click', (e) => { if (e.target === $('sum')) $('sum').hidden = true; });
+// 夜8時をすぎたら、1日1回だけ自動で出す（タイマー中はじゃましない）
+setInterval(() => {
+  if (new Date().getHours() >= 20 && S.sumShown !== today() && !isStudying() && document.visibilityState === 'visible' && studyLoadedFromHost) openSummary();
+}, 60000);
+
+// =====================================================
+// 目標（目標ボード・進み具合・まちがいノート）
+// =====================================================
+const REVIEW_GAP = [1, 3, 7, 14, 30];       // まちがえた問題を、何日後にまた出すか
+const FE_AREAS = ['テクノロジ', 'マネジメント', 'ストラテジ', 'アルゴリズム', 'セキュリティ'];
+const addDays = (k, n) => { const d = parseYmd(k); d.setDate(d.getDate() + n); return ymd(d); };
+const mondayOf = (k) => addDays(k, -((parseYmd(k).getDay() + 6) % 7));
+const daysBetween = (a, b) => Math.round((parseYmd(b) - parseYmd(a)) / 86400000);
+const md = (k) => { const d = parseYmd(k); return `${d.getMonth() + 1}/${d.getDate()}`; };
+// 区切り（数日〜1週間）ごとの期間。1週間のときは月曜はじまり
+function blockRanges(from, to, span) {
+  const out = []; let s = span === 7 ? mondayOf(from) : from;
+  while (s <= to && out.length < 80) { const e = addDays(s, span - 1); out.push([s, e > to ? to : e]); s = addDays(e, 1); }
+  return out;
+}
+const endOf = (w) => w.end || addDays(w.start, 6);
+const spanLabel = (n) => (n === 7 ? '1週間' : `${n}日`);
+function monthsBetween(a, b) {
+  const out = []; let [y, m] = a.split('-').map(Number); const [ey, em] = b.split('-').map(Number);
+  while ((y < ey || (y === ey && m <= em)) && out.length < 24) { out.push(`${y}-${String(m).padStart(2, '0')}`); if (++m > 12) { m = 1; y++; } }
+  return out;
+}
+const splitAreas = (s) => s.split(/[、,，\n]/).map((x) => x.trim()).filter(Boolean).slice(0, 8);
+
+function G() { return S.goal && Array.isArray(S.goal.weeks) ? S.goal : null; }
+// 試験日：決まってないときは「〇月ごろ」（その月の1日を、仮の日にちにする）
+function dateLabel(o) {
+  if (o.rough) return `${Number(o.rough.slice(5))}月ごろ（日にちはまだ）`;
+  return `${md(o.date)}（${WD[parseYmd(o.date).getDay()]}）`;
+}
+function fillMonths() {
+  const sel = $('gn-month'); if (sel.options.length) return;
+  const d = new Date(); d.setDate(1);
+  const SEA = { 3: '春', 4: '春', 5: '春', 6: '夏', 7: '夏', 8: '夏', 9: '秋', 10: '秋', 11: '秋', 12: '冬', 1: '冬', 2: '冬' };
+  for (let i = 1; i <= 15; i++) {
+    const x = new Date(d.getFullYear(), d.getMonth() + i, 1);
+    const k = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`;
+    sel.append(new Option(`${x.getFullYear()}年${x.getMonth() + 1}月ごろ（${SEA[x.getMonth() + 1]}）`, k));
+  }
+  sel.selectedIndex = 3;
+}
+function syncWhen() {
+  const r = $('gn-when').value === 'rough';
+  if (r) fillMonths();
+  $('gn-date').hidden = r; $('gn-month').hidden = !r; $('gn-rough-note').hidden = !r;
+}
+$('gn-when').addEventListener('change', syncWhen);
+function areasNow() {
+  const g = G();
+  if (g && g.areas && g.areas.length) return g.areas;
+  const fromCards = [...new Set((S.mistakes || []).map((m) => m.area).filter(Boolean))];
+  return fromCards.length ? fromCards : FE_AREAS;
+}
+function allItems() { const g = G(); return g ? g.weeks.flatMap((w) => w.items) : []; }
+function findItem(id) { return allItems().find((i) => i.id === id); }
+// いまの区切り（今日がふくまれる期間）
+function curWeek() { const g = G(); const k = today(); return g ? g.weeks.find((w) => w.start <= k && k <= endOf(w)) || null : null; }
+function curStart() { const w = curWeek(); return w ? w.start : today(); }
+function pastLeft() { const g = G(); const k = today(); return g ? g.weeks.filter((w) => endOf(w) < k).flatMap((w) => w.items.filter((i) => !i.done)) : []; }
+function daysLeftInWeek() { const w = curWeek(); return w ? daysBetween(today(), endOf(w)) + 1 : 1; }
+const rangeLabel = (w) => `${md(w.start)}〜${md(endOf(w))}`;
+function isBehind() {
+  const g = G(); if (!g || today() > g.date) return false;
+  const w = curWeek();
+  const left = w ? w.items.filter((i) => !i.done).length : 0;
+  return pastLeft().length > 0 || left > daysLeftInWeek() * 3;
+}
+
+// ---------- がんばりの証（ポイントでは交換できないもの） ----------
+const REWARDS = [
+  { id: 'quill', name: 'フクロウの羽ペン', icon: '🪶', at: 0.25, hint: '計画を4分の1すすめるともらえるよ' },
+  { id: 'books', name: '読みおえた本の山', icon: '📚', at: 0.5, hint: '計画を半分すすめるともらえるよ' },
+  { id: 'owl', name: 'フクロウのぬいぐるみ', icon: '🦉', at: 0.75, hint: '計画を4分の3すすめるともらえるよ' },
+  { id: 'cert', name: '合格証書の額', icon: '🏆', at: 2, hint: '目標を達成したらもらえるよ' },
+];
+const REWARD_LINES = {
+  quill: '計画、4分の1まできたね。…これ、きみにあげる。羽ペン、机に置いておくね',
+  books: 'もう半分だよ。読みおえた本、ここに積んでおこう。ちゃんと進んできた証だね',
+  owl: 'あと4分の1だね。フクロウのぬいぐるみ、窓のところで見守ってくれるって',
+  cert: 'おめでとう。ほんとうに、よくがんばったね。額に入れて、かざっておくね',
+};
+function giveReward(id) {
+  S.rewards = S.rewards || [];
+  if (S.rewards.includes(id)) return false;
+  S.rewards.push(id);
+  S.decorOn = S.decorOn || [];
+  if (!S.decorOn.includes(id)) S.decorOn.push(id);
+  save(); renderShop();
+  say(REWARD_LINES[id], 'soft', 11000);
+  return true;
+}
+function checkRewards() {
+  const all = allItems(); if (!all.length) return;
+  const p = all.filter((i) => i.done).length / all.length;
+  for (const r of REWARDS) if (p >= r.at && giveReward(r.id)) return;
+}
+const REWARD_ART = {
+  quill: [['......W', '.....WF', '....WF.', '....F..', '...WF..', '...F...', '..N....', '.NKN...', 'NKKKN..', 'NKKKN..', '.NNN...'], { W: '#fffcf0', F: '#d2c8b4', K: '#3a3a5a', N: '#4a3328' }, 70, 63],
+  books: [['.NNNNNNN.', '.NGGGGGWN', '.NNNNNNNN', 'NNNNNNNN.', 'NBBBBBBWN', 'NNNNNNNNN', '.NNNNNNNN', '.NRRRRRWN', '.NNNNNNNN'], { N: '#4a3328', G: '#6e9a5e', B: '#6e86b4', R: '#c0604e', W: '#fcf8ec' }, 57, 84],
+  owl: [['.N.....N.', 'NBN...NBN', 'NBBBBBBBN', 'NWWBBBWWN', 'NWKBYBKWN', 'NBBBBBBBN', 'NBCCCCCBN', 'NBCCCCCBN', '.NNNNNNN.'], { N: '#4a3328', B: '#a8805c', W: '#fcf3d8', K: '#3a2a20', Y: '#f0a050', C: '#e8d2a8' }, 28, 41],
+  cert: [['NNNNNNNNNNNNN', 'NYYYYYYYYYYYN', 'NYWWWWWWWWWYN', 'NYWKKKKKKKWYN', 'NYWWWWWWWWWYN', 'NYWKKKKKWWWYN', 'NYWWWWWWWWWYN', 'NYWWWWWWWRRYN', 'NYWWWWWWWRRYN', 'NYYYYYYYYYYYN', 'NNNNNNNNNNNNN'], { N: '#4a3328', Y: '#d6aa54', W: '#fcf8ec', K: '#b4a490', R: '#d66050' }, 135, 7],
+};
+function drawRewards() {
+  for (const r of REWARDS) {
+    if (!(S.rewards || []).includes(r.id) || !(S.decorOn || []).includes(r.id)) continue;
+    const [m, p, x, y] = REWARD_ART[r.id];
+    px(m, x, y, p);
+  }
+}
+function renderRewardShop(box) {
+  const det = document.createElement('details'); det.className = 'subfold'; det.open = shopOpen.reward;
+  det.addEventListener('toggle', () => { shopOpen.reward = det.open; });
+  const sm = document.createElement('summary');
+  const have = REWARDS.filter((r) => (S.rewards || []).includes(r.id)).length;
+  sm.textContent = `🎖 がんばりの証（${have}/${REWARDS.length}）`;
+  const inner = document.createElement('div');
+  for (const r of REWARDS) {
+    const owned = (S.rewards || []).includes(r.id);
+    const on = (S.decorOn || []).includes(r.id);
+    const row = document.createElement('div'); row.className = 'item' + (owned ? '' : ' locked');
+    const ic = document.createElement('span'); ic.className = 'ico'; ic.textContent = owned ? r.icon : '🔒';
+    const nm = document.createElement('span'); nm.className = 'nm';
+    nm.append(owned ? r.name : '？？？');
+    nm.append(Object.assign(document.createElement('div'), { className: 'muted', textContent: owned ? (on ? '置いてる' : 'もってる') : r.hint }));
+    row.append(ic, nm);
+    if (owned) {
+      const b = document.createElement('button'); b.className = 'btn'; b.textContent = on ? 'しまう' : '置く';
+      b.addEventListener('click', () => {
+        const i = S.decorOn.indexOf(r.id);
+        if (i >= 0) S.decorOn.splice(i, 1); else { S.decorOn.push(r.id); sayL('decor', 4000); }
+        save(); renderShop();
+      });
+      row.append(b);
+    }
+    inner.append(row);
+  }
+  inner.append(Object.assign(document.createElement('p'), { className: 'muted', textContent: 'ポイントでは交換できないよ。目標の計画をすすめると、ひとつずつもらえるよ' }));
+  det.append(sm, inner); box.append(det);
+}
+
+// ---------- 今日の目標（勉強の画面） ----------
+let goalFocus = null;
+function itemRow(it, opts = {}) {
+  const li2 = document.createElement('li'); if (it.done) li2.className = 'done';
+  const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!it.done;
+  cb.addEventListener('change', () => setItemDone(it.id, cb.checked));
+  const tx = document.createElement('div'); tx.textContent = it.text;
+  if (opts.sub) tx.append(Object.assign(document.createElement('span'), { className: 'due', textContent: opts.sub }));
+  li2.append(cb, tx);
+  if (!it.done) {
+    const b = document.createElement('button'); b.className = 'go'; b.textContent = '▶'; b.title = 'これをやる（タイマーをスタート）';
+    b.addEventListener('click', () => focusItem(it.id));
+    li2.append(b);
+  }
+  return li2;
+}
+function focusItem(id) {
+  goalFocus = id; audioInit(); touch();
+  if (roomMode !== 'study') setRoomMode('study');
+  // ▶ はタイマーの準備だけ。もう一回「スタート」を押すと始まる
+  const running = tmode === 'pomo' ? P.running : SW.running;
+  if (!running) {
+    if (tmode === 'pomo' && P.phase !== 'focus') resetPomo('focus');
+    startArm = Date.now();
+    say('準備できたよ。「スタート」を押したら始めよう', 'normal', 4000);
+  }
+  renderGoalToday(); render();
+}
+function setItemDone(id, done) {
+  const it = findItem(id); if (!it) return;
+  it.done = done; it.doneOn = done ? today() : '';
+  if (done && goalFocus === id) goalFocus = null;
+  save(); renderGoalToday(); if (roomMode === 'goal') renderGoal();
+  if (!done) return;
+  touch();
+  const before = (S.rewards || []).length;
+  checkRewards();
+  if ((S.rewards || []).length > before) return;
+  const w = curWeek();
+  if (w && w.items.length && w.items.every((i) => i.done)) say('この期間の分、ぜんぶおわったね。すごいよ', 'soft', 7000);
+  else say('ひとつ進んだね', 'soft', 3500);
+}
+function renderGoalToday() {
+  const g = G(); const due = dueMistakes().length;
+  $('goal-today-card').hidden = !g && !due;
+  const ul = $('gt-list'); ul.textContent = '';
+  const w = curWeek(); const items = w ? w.items : [];
+  for (const it of [...items.filter((i) => !i.done), ...items.filter((i) => i.done)]) ul.append(itemRow(it));
+  const left = pastLeft();
+  if (left.length) ul.append(itemRow(left[0], { sub: `前の期間の残り${left.length > 1 ? `（ほか${left.length - 1}こ）` : ''}` }));
+  $('gt-count').textContent = items.length ? `${items.filter((i) => i.done).length}/${items.length}` : '';
+  $('gt-range').textContent = w ? `${rangeLabel(w)}・${daysLeftInWeek() === 1 ? '今日まで' : `あと${daysLeftInWeek()}日`}` : '';
+  const none = g && !ul.children.length;
+  $('gt-none').hidden = !none;
+  if (none) $('gt-none').textContent = w ? 'この期間の分は、ぜんぶおわってるよ' : 'いまの期間の予定はないよ';
+  $('gt-review').hidden = !due; $('gt-review').textContent = `🔁 今日の復習（${due}問）`;
+  const f = goalFocus && findItem(goalFocus);
+  $('gt-focus').hidden = !f; if (f) $('gt-focus').textContent = `いまやってること：${f.text}`;
+}
+$('gt-review').addEventListener('click', () => { setRoomMode('goal'); startReview(); });
+
+// ---------- 目標ボード ----------
+let draft = null;
+let paste = null;   // チャットでつくるときの { base, extra, prompt }
+function renderGoal() {
+  const g = G();
+  $('g-paste').hidden = !paste || !!draft;
+  $('g-new').hidden = !!g || !!draft || !!paste;
+  $('g-draft').hidden = !draft;
+  $('g-board').hidden = !g || !!draft || !!paste;
+  $('g-stats').hidden = !g || !!draft || !!paste;
+  if (!g && !draft && !$('gn-date').value) $('gn-date').min = addDays(today(), 1);
+  if (draft) renderDraft();
+  else if (g) { renderBoard(); renderStats(); }
+  renderMistakes();
+}
+function renderBoard() {
+  const g = G(); const k = today();
+  $('gb-title').textContent = '🎯 ' + g.title;
+  const d = daysBetween(k, g.date);
+  $('gb-days').textContent = g.rough ? (d > 13 ? `あと 約${Math.round(d / 7)}週間` : d > 0 ? `あと 約${d}日` : 'もうすぐ！') : d > 0 ? `あと ${d}日` : d === 0 ? '今日が本番！' : 'おつかれさま';
+  $('gb-date').textContent = `${dateLabel(g)}${g.rough ? '' : 'まで'}`;
+  $('gb-fix').hidden = !g.rough;
+  const all = allItems(); const done = all.filter((i) => i.done).length;
+  const pct = all.length ? Math.round((done / all.length) * 100) : 0;
+  $('gb-prog').style.width = pct + '%';
+  let min = 0; for (const [day, v] of Object.entries(S.log)) if (day >= g.created) min += v;
+  $('gb-progtxt').textContent = `計画 ${done}/${all.length}こ（${pct}%）・勉強 ${Math.floor(min / 60)}時間${min % 60}分`;
+  $('gb-replan').hidden = !(isBehind() && g.replanSkip !== k);
+  const mo = (g.months || []).find((m) => m.month === k.slice(0, 7));
+  $('gb-month').textContent = mo && mo.theme ? mo.theme : '—';
+  const w = curWeek(); const ul = $('gb-week'); ul.textContent = '';
+  $('gb-week-h').textContent = w ? `いまの期間（${rangeLabel(w)}・${daysLeftInWeek() === 1 ? '今日まで' : `あと${daysLeftInWeek()}日`}）` : 'いまの期間';
+  if (w) for (const it of w.items) ul.append(itemRow(it));
+  for (const it of pastLeft()) ul.append(itemRow(it, { sub: '前の期間の残り' }));
+  if (!ul.children.length) ul.append(li(d < 0 ? '目標の日はすぎたよ' : 'いまの期間の予定はないよ'));
+  const box = $('gb-all'); box.textContent = '';
+  for (const wk of g.weeks) {
+    const div = document.createElement('div'); div.className = 'wkline' + (wk === w ? ' now' : '');
+    const n = wk.items.filter((i) => i.done).length;
+    div.append(Object.assign(document.createElement('b'), { textContent: `${rangeLabel(wk)}　${n}/${wk.items.length}` }));
+    const u = document.createElement('ul');
+    for (const it of wk.items) u.append(li((it.done ? '✅ ' : '・') + it.text));
+    div.append(u); box.append(div);
+  }
+  $('gb-newdate').value = g.date;
+  $('gb-pass').hidden = (S.rewards || []).includes('cert') && g.passed;
+}
+$('gb-menu').addEventListener('click', () => { $('gb-tools').hidden = !$('gb-tools').hidden; });
+$('gb-re-ai').addEventListener('click', () => startAiReplan());
+$('gb-re-self').addEventListener('click', () => startManualEdit());
+$('gb-re-no').addEventListener('click', () => {
+  const g = G(); if (!g) return;
+  g.replanSkip = today(); save(); renderBoard();
+  say('うん、このままいこう。きみのペースでいいからね', 'soft', 4500);
+});
+$('gb-edit').addEventListener('click', () => startManualEdit());
+$('gb-ai').addEventListener('click', () => startAiReplan());
+$('gb-datebtn').addEventListener('click', () => {
+  const g = G(); const v = $('gb-newdate').value;
+  if (!g || !v) return;
+  if (v <= today()) { $('gb-status').textContent = '日にちは、あした以降にしてね'; return; }
+  if (!g.rough && v === g.date) return;
+  setExamDate(v);
+});
+function setExamDate(v) {
+  const g = G(); if (!g) return;
+  const was = g.date;
+  g.date = v; delete g.rough; g.replanSkip = ''; save(); renderGoal();
+  const diff = daysBetween(was, v);
+  say(Math.abs(diff) <= 3 ? `${md(v)}に決まったんだね。いまの計画のままで、ちょうどよさそう` : `${md(v)}に決まったんだね。計画も合わせて引き直しておく？ ⚙ からできるよ`, 'soft', 9000);
+  if (Math.abs(diff) > 3) $('gb-tools').hidden = false;
+}
+$('gb-fixbtn').addEventListener('click', () => {
+  const v = $('gb-fixdate').value;
+  if (!v || v <= today()) { $('gb-status').textContent = '試験日は、あした以降の日にしてね'; return; }
+  setExamDate(v);
+  $('gb-status').textContent = '';
+});
+$('gb-pass').addEventListener('click', () => {
+  const b = $('gb-pass');
+  if (b.dataset.arm !== '1') { b.dataset.arm = '1'; b.textContent = '🎉 ほんとうに？（もう一回押してね）'; setTimeout(() => { b.dataset.arm = ''; b.textContent = '🎉 合格した！（達成した！）'; }, 3500); return; }
+  b.dataset.arm = '';
+  const g = G(); if (!g) return;
+  g.passed = today(); save();
+  if (!giveReward('cert')) say('おめでとう。ほんとうに、よくがんばったね', 'soft', 8000);
+  renderBoard();
+});
+$('gb-end').addEventListener('click', () => {
+  const b = $('gb-end');
+  if (b.dataset.arm !== '1') { b.dataset.arm = '1'; b.textContent = 'ほんとうにおわる？'; setTimeout(() => { b.dataset.arm = ''; b.textContent = '🏁 目標をおわりにする'; }, 3500); return; }
+  const g = G(); if (!g) return;
+  const all = allItems();
+  (S.goalsDone = S.goalsDone || []).push({ title: g.title, date: g.date, created: g.created, ended: today(), passed: g.passed || '', done: all.filter((i) => i.done).length, total: all.length });
+  S.goal = null; goalFocus = null; save();
+  $('gb-tools').hidden = true; b.dataset.arm = ''; b.textContent = '🏁 目標をおわりにする';
+  renderGoal(); renderGoalToday();
+  say('おつかれさま。また次の目標、いっしょに考えようね', 'soft', 7000);
+});
+
+// ---------- AI にたのむ ----------
+let fsReqAi = 0;
+function roomCall(op, args, ms) {
+  return new Promise((resolve) => {
+    const reqId = 'ai' + (++fsReqAi);
+    fsWait.set(reqId, resolve);
+    window.postMessage({ type: 'pixscope-room-fs', reqId, op, args }, '*');
+    setTimeout(() => { if (fsWait.has(reqId)) { fsWait.delete(reqId); resolve(null); } }, ms);
+  });
+}
+let aiBusy = false;
+function setBusy(prefix, on, msg) {
+  aiBusy = on;
+  for (const b of document.querySelectorAll('.aibtn')) b.disabled = on;
+  const st = $(prefix + '-status'); if (st) st.textContent = msg || '';
+}
+async function askPlan(base, extra) {
+  const input = { title: base.title, today: today(), date: base.date, rough: base.rough || '', perDay: base.perDay, areas: base.areas, note: base.note, blocks: base.ranges.map(([s, e]) => ({ start: s, end: e })), ...extra };
+  const r = await roomCall('aiPlan', [input], 240000);
+  if (!r) return { error: 'AIから返事がこなかったみたい。もう一回ためしてみてね' };
+  if (r.error || !r.plan) return { error: r.error || 'うまく計画にできなかったみたい。もう一回ためしてみてね' };
+  return { plan: r.plan };
+}
+function draftFromPlan(plan, base) {
+  const pw = Array.isArray(plan.weeks) ? plan.weeks : [];
+  const byStart = new Map(pw.map((w) => [String(w && w.start), w]));
+  const pm = Array.isArray(plan.months) ? plan.months : [];
+  return {
+    mode: base.mode, title: base.title, date: base.date, rough: base.rough || '', perDay: base.perDay, note: base.note,
+    areas: base.areas.length ? base.areas : (Array.isArray(plan.areas) ? plan.areas.map(String).filter(Boolean).slice(0, 8) : []),
+    months: monthsBetween(today().slice(0, 7), base.date.slice(0, 7)).map((m) => ({ month: m, theme: String((pm.find((x) => x && x.month === m) || {}).theme || '') })),
+    span: base.span,
+    weeks: base.ranges.map(([s, e], i) => {
+      const w = byStart.get(s) || pw[i] || {};
+      const items = Array.isArray(w.items) ? w.items.map((x) => String(typeof x === 'object' && x ? x.text || '' : x)).filter(Boolean) : [];
+      return { start: s, end: e, kept: (base.kept && base.kept[s]) || [], text: [...((base.lines && base.lines[s]) || []), ...items].join('\n') };
+    }),
+  };
+}
+function newBase() {
+  const title = $('gn-title').value.trim();
+  const rough = $('gn-when').value === 'rough' ? $('gn-month').value : '';
+  const date = rough ? rough + '-01' : $('gn-date').value;
+  if (!title) { $('gn-status').textContent = '目標を入れてね'; $('gn-title').focus(); return null; }
+  if (!date || date <= today()) { $('gn-status').textContent = '試験日（しめきり）は、あした以降の日にしてね'; return null; }
+  const span = Number($('gn-span').value) || 7;
+  return { mode: 'new', title, date, rough, span, perDay: Number($('gn-min').value) || 60, areas: splitAreas($('gn-areas').value), note: $('gn-note').value.trim(), ranges: blockRanges(today(), date, span), kept: {} };
+}
+$('gn-ai').addEventListener('click', async () => {
+  if (aiBusy) return; const base = newBase(); if (!base) return;
+  setBusy('gn', true, '✨ 計画を考えてるよ…（1分くらいかかることもあるよ）');
+  say('計画、いっしょに考えるね。ちょっと待ってて', 'focus', 6000);
+  const r = await askPlan(base, { mode: 'new' });
+  setBusy('gn', false, r.error ? r.error + (/APIキー/.test(r.error) ? '\n→ 下の「💬 Claudeのチャットで計画をつくる」なら、APIキーなしでつくれるよ' : '') : '');
+  if (r.error) { say(/APIキー/.test(r.error) ? 'APIキーがなくても、チャットでつくれるよ。下のボタンからやってみてね' : 'うまくいかなかったみたい。ごめんね', 'hm', 7000); return; }
+  draft = draftFromPlan(r.plan, base); renderGoal();
+  say('下書きできたよ。気になるところは、きみが直してね', 'soft', 7000);
+});
+$('gn-manual').addEventListener('click', () => { const base = newBase(); if (!base) return; draft = draftFromPlan({}, base); renderGoal(); });
+// いまの計画から、今週より先の分を組み直す
+function replanBase(mode) {
+  const g = G(); const from = curStart(); const span = g.span || 7;
+  const ranges = blockRanges(from, g.date, span);
+  const kept = {}, lines = {};
+  for (const w of g.weeks) if (w.start >= from) kept[w.start] = w.items.filter((i) => i.done);
+  if (mode === 'edit') {
+    for (const w of g.weeks) if (w.start >= from) lines[w.start] = w.items.filter((i) => !i.done).map((i) => i.text);
+    if (ranges.length) lines[ranges[0][0]] = [...pastLeft().map((i) => i.text), ...(lines[ranges[0][0]] || [])];
+  }
+  return { mode, title: g.title, date: g.date, rough: g.rough || '', span, perDay: g.perDay, areas: [...(g.areas || [])], note: g.note || '', ranges, kept, lines };
+}
+function startManualEdit() {
+  const g = G(); if (!g) return;
+  if (g.date < today()) { say('目標の日は、もうすぎてるみたい', 'hm', 5000); return; }
+  const base = replanBase('edit');
+  draft = draftFromPlan({ months: g.months }, base); $('gb-tools').hidden = true; renderGoal();
+}
+async function startAiReplan() {
+  const g = G(); if (!g || aiBusy) return;
+  if (g.date < today()) { say('目標の日は、もうすぎてるみたい', 'hm', 5000); return; }
+  const base = replanBase('replan');
+  const all = allItems();
+  setBusy('gb', true, '✨ 残りの日にちで組み直してるよ…');
+  say('うん、残りの日にちで組み直してみるね', 'focus', 6000);
+  const r = await askPlan(base, { mode: 'replan', done: all.filter((i) => i.done).map((i) => i.text).slice(-80), left: all.filter((i) => !i.done).map((i) => i.text).slice(0, 120) });
+  setBusy('gb', false, r.error || '');
+  if (r.error) { say('うまくいかなかったみたい。ごめんね', 'hm', 5000); return; }
+  draft = draftFromPlan(r.plan, base); $('gb-tools').hidden = true; renderGoal();
+  say('こんな感じでどうかな。気になるところは直してね', 'soft', 7000);
+}
+function renderDraft() {
+  $('gd-sub').textContent = `${draft.title}・${dateLabel(draft)}${draft.rough ? '' : 'まで'}`;
+  const box = $('gd-body'); box.textContent = '';
+  const ar = document.createElement('label'); ar.className = 'lbl'; ar.textContent = '分野（「、」で区切る）';
+  const ai = Object.assign(document.createElement('input'), { className: 'field', value: draft.areas.join('、') });
+  ai.addEventListener('input', () => { draft.areas = splitAreas(ai.value); });
+  ar.append(ai); box.append(ar);
+  box.append(Object.assign(document.createElement('h3'), { className: 'mini', textContent: '月ごとのテーマ' }));
+  for (const m of draft.months) {
+    const row = document.createElement('label'); row.className = 'lbl mo'; row.textContent = `${Number(m.month.slice(5))}月`;
+    const inp = Object.assign(document.createElement('input'), { className: 'field', value: m.theme, placeholder: 'この月のテーマ' });
+    inp.addEventListener('input', () => { m.theme = inp.value; });
+    row.append(inp); box.append(row);
+  }
+  box.append(Object.assign(document.createElement('h3'), { className: 'mini', textContent: `${spanLabel(draft.span)}ごとのやること（1行に1つ）` }));
+  const k = today();
+  for (const w of draft.weeks) {
+    const div = document.createElement('div'); div.className = 'wk';
+    const h = document.createElement('div'); h.className = 'wkh';
+    h.append(rangeLabel(w), Object.assign(document.createElement('span'), { textContent: w.start <= k && k <= w.end ? 'いま' : '' }));
+    div.append(h);
+    if (w.kept.length) { const u = document.createElement('ul'); u.className = 'kept'; for (const it of w.kept) u.append(li('✅ ' + it.text)); div.append(u); }
+    const ta = Object.assign(document.createElement('textarea'), { className: 'field', rows: Math.max(3, w.text.split('\n').length + 1), value: w.text, placeholder: 'この週にやること' });
+    ta.addEventListener('input', () => { w.text = ta.value; });
+    div.append(ta); box.append(div);
+  }
+}
+$('gd-ok').addEventListener('click', () => {
+  if (!draft) return;
+  const from = curStart();
+  const weeks = draft.weeks.map((w) => ({
+    start: w.start, end: w.end,
+    items: [...w.kept, ...w.text.split('\n').map((s) => s.replace(/^[\s・\-*●○]+/, '').trim()).filter(Boolean).map((text) => ({ id: uid(), text, done: false, doneOn: '' }))],
+  }));
+  if (draft.mode === 'new') {
+    S.goal = { id: uid(), title: draft.title, date: draft.date, rough: draft.rough || undefined, span: draft.span, perDay: draft.perDay, areas: draft.areas, note: draft.note, created: today(), months: draft.months, weeks, reviews: {} };
+    say('決まりだね。今日の分から、ちょっとずつやっていこう', 'soft', 7000);
+  } else {
+    const g = G(); if (!g) { draft = null; renderGoal(); return; }
+    // 先週までの残りは、組み直した計画に入ったので消しておく
+    g.weeks = [...g.weeks.filter((w) => w.start < from).map((w) => ({ ...w, items: w.items.filter((i) => i.done) })), ...weeks];
+    g.months = [...(g.months || []).filter((m) => !draft.months.some((x) => x.month === m.month)), ...draft.months].sort((a, b) => a.month.localeCompare(b.month));
+    if (draft.areas.length) g.areas = draft.areas;
+    g.replanSkip = today();
+    say('引き直せたね。これでまた、ちょうどいいペースだよ', 'soft', 7000);
+  }
+  draft = null; save(); renderGoal(); renderGoalToday();
+});
+$('gd-cancel').addEventListener('click', () => { draft = null; renderGoal(); });
+// ---------- Claude のチャットで（APIキーなしで）計画をつくる ----------
+function planPrompt(base, extra) {
+  const blocks = base.ranges.map(([a, b]) => `${a}〜${b}`).join('\n');
+  const L = [
+    '勉強の計画づくりを手伝ってください。',
+    '',
+    `目標: ${base.title}`,
+    `今日: ${today()}`,
+    base.rough ? `受験の時期: ${base.rough.slice(0, 4)}年${Number(base.rough.slice(5, 7))}月ごろ（日にちはまだ決まっていない。その月に入るころには、いつ受けても大丈夫なように仕上げる）` : `試験日（しめきり）: ${base.date}`,
+    `1日に使える時間: 約${base.perDay || 60}分（数日に1日は予備日として軽めに）`,
+    `分野: ${base.areas.length ? base.areas.join('、') : '目標に合わせて4〜6個決めてください（資格試験なら出題範囲の分け方に合わせる）'}`,
+  ];
+  if (base.note) L.push(`本人のメモ: ${base.note}`);
+  if (extra.mode === 'replan') {
+    L.push(`すでに終わったこと:\n${(extra.done || []).map((x) => '- ' + x).join('\n') || '（なし）'}`);
+    L.push(`まだ終わってないこと:\n${(extra.left || []).map((x) => '- ' + x).join('\n') || '（なし）'}\n→ 予定より遅れているので、残りの期間で無理なく組み直してください。終わったことは入れないでください。`);
+  }
+  L.push(`計画の区切り（この期間ごとに目標を立てます。1日ごとには分けません）:\n${blocks}`, '',
+    'かんたんな説明のあとに、次の形のJSONを1つだけ、コードブロックで書いてください（アプリに読みこませます）:',
+    '{"areas":["分野名"],"months":[{"month":"YYYY-MM","theme":"その月のテーマ（20字くらい）"}],"blocks":[{"start":"区切りの最初の日","items":["その期間にやること"]}]}',
+    '- blocks は区切りと同じ数・同じ順番で、start は区切りの最初の日をそのまま入れる',
+    '- items は1つの期間に2〜6個。期間の日数と1日の時間で終わる量にする',
+    '- items は「〇〇の章を読む」「過去問○回分を解いて見直す」のように、やったかどうかがはっきりわかる書き方で、25字くらいまで',
+    '- 最後のほうの期間は、過去問の通し演習と苦手分野の見直しにする');
+  return L.join('\n');
+}
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch {}
+  const ta = $('gp-prompt'); ta.value = t; ta.select();
+  try { return document.execCommand('copy'); } catch { return false; }
+}
+async function startChat(base, extra) {
+  if (!base) return;
+  const prompt = planPrompt(base, extra);
+  paste = { base, extra, prompt };
+  $('gp-prompt').value = prompt; $('gp-text').value = ''; $('gp-status').textContent = '';
+  renderGoal();
+  const ok = await copyText(prompt);
+  $('gp-status').textContent = ok ? '📋 コピーしたよ' : 'コピーできなかったみたい。「おねがいの文章を見る」からコピーしてね';
+  say('おねがいの文章、コピーしておいたよ。Claudeに聞いてみてね', 'soft', 7000);
+}
+$('gn-chat').addEventListener('click', () => startChat(newBase(), { mode: 'new' }));
+function chatReplan() {
+  const g = G(); if (!g) return;
+  if (g.date < today()) { say('目標の日は、もうすぎてるみたい', 'hm', 5000); return; }
+  const all = allItems();
+  $('gb-tools').hidden = true;
+  startChat(replanBase('replan'), { mode: 'replan', done: all.filter((i) => i.done).map((i) => i.text).slice(-80), left: all.filter((i) => !i.done).map((i) => i.text).slice(0, 120) });
+}
+$('gb-re-chat').addEventListener('click', chatReplan);
+$('gb-chat').addEventListener('click', chatReplan);
+$('gp-copy').addEventListener('click', async () => { if (paste) $('gp-status').textContent = (await copyText(paste.prompt)) ? '📋 コピーしたよ' : 'コピーできなかったみたい'; });
+$('gp-open').addEventListener('click', () => window.open('https://claude.ai/new', '_blank'));
+$('gp-cancel').addEventListener('click', () => { paste = null; renderGoal(); });
+$('gp-load').addEventListener('click', () => {
+  if (!paste) return;
+  const t = $('gp-text').value;
+  const a = t.indexOf('{'), b = t.lastIndexOf('}');
+  let plan = null;
+  try { if (a >= 0 && b > a) plan = JSON.parse(t.slice(a, b + 1)); } catch {}
+  if (!plan || !(Array.isArray(plan.blocks) || Array.isArray(plan.weeks))) {
+    $('gp-status').textContent = 'うまく読めなかったみたい。返事を最初から最後まで、ぜんぶ貼ってみてね';
+    say('うーん、うまく読めなかった。もう一回貼ってみて？', 'hm', 5000); return;
+  }
+  if (!plan.weeks) plan.weeks = plan.blocks;
+  draft = draftFromPlan(plan, paste.base); paste = null; renderGoal();
+  say('読みこめたよ。気になるところは、きみが直してね', 'soft', 7000);
+});
+
+// 遅れぎみのときに、1日1回だけ声をかける（責めない）
+function replanNudge() {
+  const g = G();
+  if (!g || !isBehind() || g.replanAsked === today() || g.replanSkip === today() || isStudying() || document.visibilityState !== 'visible') return;
+  g.replanAsked = today(); save();
+  say('計画、ちょっと遅れてるみたい。ちょっと引き直す？ 「🎯 目標」から、いっしょにできるよ', 'soft', 11000);
+}
+setInterval(replanNudge, 5 * 60000);
+setTimeout(replanNudge, 20000);
+
+// ---------- 進み具合 ----------
+function renderStats() {
+  const g = G(); const box = $('gs-bars'); box.textContent = '';
+  const mon = mondayOf(today()); const vals = [];
+  for (let i = 7; i >= 0; i--) { const s = addDays(mon, -7 * i); let v = 0; for (let j = 0; j < 7; j++) v += S.log[addDays(s, j)] || 0; vals.push([s, v]); }
+  const target = (g.perDay || 60) * 6;
+  const max = Math.max(target, 60, ...vals.map((v) => v[1]));
+  box.style.gridTemplateColumns = `repeat(${vals.length}, 1fr)`;
+  for (const [s, v] of vals) {
+    const b = document.createElement('div'); b.className = 'b' + (s === mon ? ' today' : '');
+    b.append(Object.assign(document.createElement('span'), { className: 'v', textContent: v ? (v >= 60 ? (v / 60).toFixed(1) + 'h' : v + '分') : '' }));
+    const bar = document.createElement('div'); bar.className = 'bar'; bar.style.height = Math.round((v / max) * 80) + '%';
+    b.append(bar, Object.assign(document.createElement('span'), { textContent: md(s) }));
+    box.append(b);
+  }
+  $('gs-target').textContent = `目安は1週間で ${Math.round(target / 60)}時間くらい（1日${g.perDay || 60}分×6日）`;
+  const map = $('gs-map'); map.textContent = '';
+  for (const [a, o] of areaStats()) {
+    const tries = o.right + o.wrong; const acc = tries ? o.right / tries : null;
+    const lv = acc === null ? 0 : acc < 0.4 ? 1 : acc < 0.6 ? 2 : acc < 0.8 ? 3 : 4;
+    const d = document.createElement('div'); d.className = 'lv' + lv;
+    d.append(a, Object.assign(document.createElement('span'), { className: 's', textContent: acc === null ? (o.cards ? `${o.cards}問・まだ復習してない` : 'まだデータなし') : `正解 ${Math.round(acc * 100)}%・${o.cards}問` }));
+    map.append(d);
+  }
+}
+function areaStats() {
+  const out = new Map(areasNow().map((a) => [a, { right: 0, wrong: 0, cards: 0 }]));
+  for (const m of S.mistakes || []) {
+    const a = m.area || '未分類';
+    if (!out.has(a)) out.set(a, { right: 0, wrong: 0, cards: 0 });
+    const o = out.get(a); o.cards++; o.right += m.right || 0; o.wrong += m.wrong || 0;
+  }
+  return out;
+}
+
+// ---------- まちがいノート ----------
+function normMistakes() {
+  let ch = false;
+  S.mistakes = (S.mistakes || []).map((m) => {
+    if (m && m.next && 'stage' in m) return m;
+    ch = true;
+    const created = typeof m.created === 'number' ? ymd(new Date(m.created)) : (m.created || today());
+    return { id: m.id || uid(), q: String(m.q || ''), a: String(m.a || ''), area: m.area || '', src: m.src || '', created, stage: 0, next: addDays(created, 1), right: 0, wrong: 0, mastered: false };
+  });
+  if (ch) save();
+}
+function dueMistakes() { return (S.mistakes || []).filter((m) => !m.mastered && m.next && m.next <= today()); }
+function addMistake(m) { S.mistakes = S.mistakes || []; S.mistakes.push(m); normMistakes(); save(); }
+let rv = null;
+function startReview() {
+  const q = dueMistakes().map((m) => m.id);
+  if (!q.length) { say('今日の復習は、もうないよ', 'soft', 4000); return; }
+  rv = { queue: q, shown: false, right: 0, wrong: 0, total: q.length };
+  renderGoal(); $('g-mist').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  say('復習しよっか。思い出せるかな', 'focus', 4000);
+}
+function renderReview() {
+  const box = $('gm-review');
+  if (!rv) { box.hidden = true; return; }
+  const m = (S.mistakes || []).find((x) => x.id === rv.queue[0]);
+  if (!m) { finishReview(); return; }
+  box.hidden = false;
+  $('gm-rv-pos').textContent = `${rv.total - rv.queue.length + 1} / ${rv.total}`;
+  $('gm-rv-area').textContent = m.area || '未分類';
+  $('gm-rv-q').textContent = m.q;
+  $('gm-rv-a').textContent = m.a || '（答えはまだ書いてないよ。下の一覧から「直す」で書けるよ）';
+  $('gm-rv-a').hidden = !rv.shown;
+  $('gm-rv-show').hidden = rv.shown;
+  $('gm-rv-ok').hidden = $('gm-rv-ng').hidden = !rv.shown;
+  $('gm-rv-src').hidden = !m.src;
+  $('gm-rv-src').href = m.src || '#';
+}
+function answerReview(ok) {
+  if (!rv) return;
+  const m = (S.mistakes || []).find((x) => x.id === rv.queue[0]); if (!m) return;
+  S.reviewLog = S.reviewLog || {};
+  const log = S.reviewLog[today()] || (S.reviewLog[today()] = { right: 0, wrong: 0 });
+  if (ok) {
+    m.right = (m.right || 0) + 1; m.stage++; log.right++; rv.right++;
+    if (m.stage >= REVIEW_GAP.length) m.mastered = true; else m.next = addDays(today(), REVIEW_GAP[m.stage]);
+  } else { m.wrong = (m.wrong || 0) + 1; m.stage = 0; m.next = addDays(today(), 1); log.wrong++; rv.wrong++; }
+  rv.queue.shift(); rv.shown = false; save(); touch();
+  if (!rv.queue.length) finishReview(); else renderGoal();
+}
+function finishReview() {
+  const r = rv; rv = null; renderGoal(); renderGoalToday();
+  if (r) say(r.wrong ? `復習おわり。○が${r.right}こ、×が${r.wrong}こ。×のは、あしたまた出すね` : '復習おわり。ぜんぶ○だったね', 'soft', 7000);
+}
+$('gm-start').addEventListener('click', startReview);
+$('gm-rv-show').addEventListener('click', () => { if (rv) { rv.shown = true; renderReview(); } });
+$('gm-rv-ok').addEventListener('click', () => answerReview(true));
+$('gm-rv-ng').addEventListener('click', () => answerReview(false));
+$('gm-rv-quit').addEventListener('click', () => { rv = null; renderGoal(); });
+let mEdit = null;
+function renderMistakes() {
+  const list = S.mistakes || [];
+  const due = dueMistakes().length;
+  const mastered = list.filter((m) => m.mastered).length;
+  $('gm-count').textContent = list.length ? `${list.length - mastered}問${mastered ? `・おぼえた ${mastered}問` : ''}` : '';
+  $('gm-start').hidden = !!rv || !due;
+  $('gm-start').textContent = `🔁 今日の復習をはじめる（${due}問）`;
+  $('gm-nodue').hidden = !!rv || !!due;
+  $('gm-nodue').textContent = list.length ? '今日の復習は、もうおわってるよ' : 'まちがえた問題を入れておくと、1日後・3日後・1週間後…に復習で出すよ。ページの文字を選んで右クリック →「❌ まちがいノートに送る」でも入れられるよ';
+  renderReview();
+  const sel = $('gm-area'); const cur = mEdit ? mEdit.area || '' : sel.value; sel.textContent = '';
+  for (const a of ['', ...areasNow()]) sel.append(new Option(a || '分野（なし）', a));
+  sel.value = cur;
+  const ul = $('gm-list'); ul.textContent = '';
+  const sorted = [...list].sort((a, b) => (a.mastered - b.mastered) || a.next.localeCompare(b.next));
+  for (const m of sorted) {
+    const l = document.createElement('li'); if (mEdit && mEdit.id === m.id) l.className = 'on';
+    l.append(m.q.split('\n')[0].slice(0, 60) || '（問題なし）');
+    l.append(Object.assign(document.createElement('span'), { className: 'pv', textContent: `${m.area || '未分類'}・${m.mastered ? 'おぼえた！' : m.next <= today() ? '今日復習' : `つぎは ${md(m.next)}`}${m.a ? '' : '・答えまだ'}` }));
+    l.addEventListener('click', () => editMistake(m.id));
+    ul.append(l);
+  }
+  $('gm-list-fold').hidden = !list.length;
+}
+function editMistake(id) {
+  const m = (S.mistakes || []).find((x) => x.id === id); if (!m) return;
+  mEdit = m; $('gm-q').value = m.q; $('gm-a').value = m.a;
+  $('gm-add-fold').open = true;
+  $('gm-save').textContent = '保存';
+  $('gm-del').hidden = $('gm-cancel').hidden = false;
+  renderMistakes(); $('gm-q').focus();
+}
+function clearMForm() {
+  mEdit = null; $('gm-q').value = $('gm-a').value = '';
+  $('gm-save').textContent = '入れる'; $('gm-del').hidden = $('gm-cancel').hidden = true; $('gm-del').textContent = 'けす';
+}
+$('gm-save').addEventListener('click', () => {
+  const q = $('gm-q').value.trim(); if (!q) { $('gm-q').focus(); return; }
+  if (mEdit) { mEdit.q = q; mEdit.a = $('gm-a').value.trim(); mEdit.area = $('gm-area').value; save(); }
+  else { addMistake({ q, a: $('gm-a').value.trim(), area: $('gm-area').value, created: today() }); say('まちがいノートに入れたよ。あした、また出すね', 'soft', 4500); }
+  clearMForm(); renderGoal();
+});
+$('gm-cancel').addEventListener('click', () => { clearMForm(); renderMistakes(); });
+$('gm-del').addEventListener('click', () => {
+  const b = $('gm-del'); if (!mEdit) return;
+  if (b.textContent !== 'ほんとに消す？') { b.textContent = 'ほんとに消す？'; setTimeout(() => { b.textContent = 'けす'; }, 3000); return; }
+  const id = mEdit.id; S.mistakes = S.mistakes.filter((x) => x.id !== id); save(); clearMForm(); renderGoal();
+});
+// メモから、まちがいノートへ
+$('memo-mist').addEventListener('click', () => {
+  const m = S.memos.find((x) => x.id === memoSel); if (!m) return;
+  const url = (m.body.match(/https?:\/\/[^\s]+/) || [''])[0];
+  const q = (m.body.replace(/https?:\/\/[^\s]+/g, '').trim() || m.title.replace(/^📎\s*/, '')).slice(0, 4000);
+  addMistake({ q, a: '', area: '', src: url, created: today() });
+  say('まちがいノートに入れたよ。答えは「🎯 目標」から書いてね', 'soft', 5000);
+});
+// ページの右クリックから届いた問題
+window.addEventListener('message', (e) => {
+  if (e.source !== window || !e.data || e.data.type !== 'pixscope-home-data') return;
+  const c = e.data.addMistake;
+  if (c && c.id && !(S.mistakes || []).some((m) => m.id === c.id)) {
+    addMistake({ id: c.id, q: String(c.q || ''), a: '', area: '', src: String(c.src || ''), created: today() });
+    if (roomMode === 'goal') renderGoal();
+    renderGoalToday();
+    say('まちがいノートに入れておいたよ。答えはあとで書いてね', 'soft', 5000);
+  }
+});
+
+// ---------- まとめに入れる ----------
+function goalSummary() {
+  const g = G(); const k = today();
+  const box = $('sum-goal'); const ul = $('sum-goal-list'); ul.textContent = '';
+  const rl = (S.reviewLog || {})[k];
+  if (!g && !rl) { box.hidden = true; $('sum-weekly').hidden = true; $('sum-weekly-open').hidden = true; return; }
+  box.hidden = false;
+  if (g) {
+    const d = daysBetween(k, g.date);
+    ul.append(li(g.rough ? `🎯 ${g.title}（${dateLabel(g)}）` : `🎯 ${g.title}${d > 0 ? `まで あと${d}日` : d === 0 ? '：今日が本番！' : ''}`));
+    const w = curWeek();
+    const doneToday = allItems().filter((i) => i.done && i.doneOn === k);
+    if (w) ul.append(li(`✅ いまの期間（${rangeLabel(w)}）${w.items.filter((i) => i.done).length}/${w.items.length}こ・${daysLeftInWeek() === 1 ? '今日まで' : `あと${daysLeftInWeek()}日`}`));
+    if (doneToday.length) ul.append(li(`　今日できたこと：${doneToday.slice(0, 4).map((i) => i.text).join('、')}${doneToday.length > 4 ? ` ほか${doneToday.length - 4}こ` : ''}`));
+    if (isBehind()) ul.append(li('⏳ 少し遅れぎみ。「🎯 目標」で引き直せるよ'));
+  }
+  if (rl) ul.append(li(`🔁 復習 ${rl.right + rl.wrong}問（○${rl.right} ×${rl.wrong}）`));
+  const due = dueMistakes().length;
+  if (due) ul.append(li(`🔁 まだ復習してないのが ${due}問あるよ`));
+  // 期間のふりかえり：区切りの最後の日に1回だけ自動で出す。ほかの日はボタンから
+  const cw = curWeek();
+  const auto = g && cw && endOf(cw) === k && g.weeklyShown !== cw.start;
+  $('sum-weekly-open').hidden = !g || !cw || auto;
+  if (auto) { g.weeklyShown = cw.start; save(); weeklyReview(); } else $('sum-weekly').hidden = true;
+}
+function weeklyReview() {
+  const g = G(); const w = curWeek(); if (!g || !w) return;
+  const k = today(); const st = w.start; const len = daysBetween(st, endOf(w)) + 1;
+  const box = $('sum-weekly'); box.hidden = false; $('sum-weekly-open').hidden = true;
+  $('sw-title').textContent = `🗓 この期間のふりかえり（${rangeLabel(w)}）`;
+  const items = w.items;
+  const done = items.filter((i) => i.done);
+  let min = 0, prev = 0;
+  for (let j = 0; j < len; j++) { min += S.log[addDays(st, j)] || 0; prev += S.log[addDays(st, j - len)] || 0; }
+  let r = 0, wr = 0;
+  for (let j = 0; j < len; j++) { const x = (S.reviewLog || {})[addDays(st, j)]; if (x) { r += x.right; wr += x.wrong; } }
+  const added = (S.mistakes || []).filter((m) => m.created >= st).length;
+  const line = items.length && done.length === items.length ? 'この期間の分、ぜんぶできたね。ほんとうにえらいよ'
+    : done.length ? `この期間で${done.length}こ進んだね。ちゃんと前に進んでるよ`
+    : min ? `この期間は${min}分がんばったね。計画どおりじゃなくても、大丈夫だよ` : 'この期間はゆっくりだったね。次から、またいっしょにやろう';
+  $('sw-line').textContent = line;
+  const a = $('sw-done'); a.textContent = '';
+  a.append(li(`📚 勉強 ${Math.floor(min / 60)}時間${min % 60}分${prev ? `（ひとつ前の期間は ${Math.floor(prev / 60)}時間${prev % 60}分）` : ''}`));
+  a.append(li(`✅ 計画 ${done.length}/${items.length}こ`));
+  for (const it of done.slice(0, 6)) a.append(li(`　・${it.text}`));
+  if (r + wr) a.append(li(`🔁 復習 ${r + wr}問・正解 ${Math.round((r / (r + wr)) * 100)}%`));
+  if (added) a.append(li(`❌ まちがいノートに ${added}問ふえた`));
+  const b = $('sw-next'); b.textContent = '';
+  const left = [...items.filter((i) => !i.done), ...pastLeft()];
+  const nw = g.weeks.find((x) => x.start === addDays(endOf(w), 1));
+  if (nw) { b.append(li(`（${rangeLabel(nw)}）`)); for (const it of nw.items.slice(0, 6)) b.append(li(`・${it.text}`)); if (nw.items.length > 6) b.append(li(`　ほか${nw.items.length - 6}こ`)); }
+  else b.append(li('次の期間の計画はないよ'));
+  $('sw-move').hidden = !left.length || !nw;
+  $('sw-move').textContent = `残った${left.length}こを次の期間にまわす`;
+  if (isBehind() || left.length > 3) b.append(li('⏳ 「🎯 目標」から、計画を引き直すこともできるよ'));
+  g.reviews = g.reviews || {};
+  $('sw-note').value = (g.reviews[st] || {}).note || '';
+}
+$('sum-weekly-open').addEventListener('click', weeklyReview);
+$('sw-note').addEventListener('input', () => {
+  const g = G(); if (!g) return;
+  const st = curStart(); g.reviews = g.reviews || {};
+  g.reviews[st] = { ...(g.reviews[st] || {}), note: $('sw-note').value }; save();
+});
+$('sw-move').addEventListener('click', () => {
+  const g = G(); const cw = curWeek(); if (!g || !cw) return;
+  const nw = g.weeks.find((x) => x.start === addDays(endOf(cw), 1)); if (!nw) return;
+  const moved = [];
+  for (const w of g.weeks) if (w.start <= cw.start) { moved.push(...w.items.filter((i) => !i.done)); w.items = w.items.filter((i) => i.done); }
+  nw.items = [...moved, ...nw.items];
+  save(); weeklyReview(); renderGoalToday();
+  say('次の期間にまわしておいたよ。むりしすぎないでね', 'soft', 5000);
+});
+
+// =====================================================
+// はじまり
+// =====================================================
+resetPomo('focus');
+seedTimetable(); seedPortal(); seedPortal2(); seedDecor();
+checkParty(false);
+renderSound();
+renderShop();
+renderTasks();
+render();
+normMistakes(); renderGoalToday();
+try { const m = localStorage.getItem('roomMode'); if (m && m !== 'study') setRoomMode(m); } catch {}
+// 今日のひとこと：その日はじめて開いたときに、天気・授業・締め切り・記念日をまとめて
+function dailyBrief() {
+  const parts = [];
+  const k = wxKind();
+  const w = { clear: '晴れ', partly: 'ちょっと雲がある', cloudy: 'くもり', fog: '霧が出てる', rain: '雨', storm: '雷雨', snow: '雪' }[k];
+  if (w && wx.known) parts.push(`今日は${w}${k === 'rain' || k === 'storm' ? '。傘を忘れないでね' : k === 'snow' ? '。あったかくしてね' : ''}`);
+  const cl = classesOn(today(), false);
+  const hm = new Date().toTimeString().slice(0, 5);
+  const rest = cl.filter((c) => (c.end || c.time) > hm);
+  if (rest.length) parts.push(`授業は${pLabel(rest[0])}の${rest[0].name}から${rest.length > 1 ? `、ぜんぶで${rest.length}コマ` : ''}`);
+  else if (!cl.length) parts.push('対面の授業はない日だよ');
+  const soon = tasks.filter((t) => { const ms = new Date(t.due) - Date.now(); return ms > 0 && ms < 36 * 3600000; });
+  if (soon.length) parts.push(`締め切りが近いのは「${soon[0].title}」${soon.length > 1 ? `ほか${soon.length - 1}こ` : ''}`);
+  const ev = eventsOn(today());
+  if (ev.length) parts.push(`予定は${ev[0].time ? ev[0].time + 'の' : ''}「${ev[0].title}」${ev.length > 1 ? `ほか${ev.length - 1}こ` : ''}`);
+  const gw = curWeek();
+  if (gw) { const n = gw.items.filter((i) => !i.done).length; if (n) parts.push(`いまの目標は、${daysLeftInWeek() === 1 ? '今日まで' : `あと${daysLeftInWeek()}日`}で${n}こ`); }
+  const due = dueMistakes().length;
+  if (due) parts.push(`まちがいノートの復習が${due}問あるよ`);
+  return parts.join('。');
+}
+setTimeout(async () => {
+  waveUntil = Date.now() + 2600;
+  if (studyLoadedFromHost && S.briefDate !== today()) {
+    await Promise.race([weatherReady, new Promise((r) => setTimeout(r, 2500))]);
+    S.briefDate = today(); save();
+    const h = new Date().getHours();
+    const hello = h >= 5 && h < 11 ? 'おはよう' : h < 17 ? 'こんにちは' : 'こんばんは';
+    const b = dailyBrief();
+    say(`${hello}。${b ? b + '。' : ''}今日もよろしくね`, 'normal', 14000);
+    return;
+  }
+  const h = new Date().getHours();
+  const extra = morningLine();
+  if (h >= 5 && h < 11) { const [t, f] = pick('morning'); say(t + (extra ? '。' + extra : ''), f, 9000); }
+  else if (h < 17 && nextClass()) { const c = nextClass(); say(`こんにちは。このあとは${c.period ? c.period + '限の' : c.time + 'から'}${c.name}だよ`, 'soft', 9000); }
+  else if (h >= 11 && h < 17) sayL('noon');
+  else if (h >= 17 && h < 22) sayL('evening');
+  else sayL('late');
+}, 1500);
+</script>
+<script src="config.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="phone.js"></script>
+</body>
+</html>
