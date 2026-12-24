@@ -163,6 +163,17 @@
     .bars .bar { width: 70%; background: var(--accent); box-shadow: 0 0 0 2px var(--frame); min-height: 2px; }
     .bars .b.today .bar { background: var(--chip, var(--accent)); }
     .bars .v { font-size: 10px; margin-bottom: 2px; }
+    .wkmoods { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; }
+    .wkmoods .d { padding: 6px 0; background: var(--soft); font-size: 11px; color: var(--muted); cursor: pointer; line-height: 1.5; }
+    .wkmoods .d b { display: block; font-size: 18px; font-weight: normal; color: var(--ink); min-height: 24px; }
+    .wkmoods .d.on { box-shadow: inset 0 0 0 2px var(--accent); }
+    .wkmoods .d.none { cursor: default; opacity: .55; }
+    .wkdiary { margin: 8px 0 0; padding: 8px 10px; background: var(--soft); font-size: 13px; line-height: 1.7; white-space: pre-wrap; }
+    .wkstats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .wkstats div { background: var(--soft); padding: 8px 6px; text-align: center; font-size: 11px; color: var(--muted); }
+    .wkstats b { display: block; font-size: 17px; font-weight: normal; color: var(--ink); }
+    .wknav { display: flex; gap: 6px; align-items: center; }
+    @media (max-width: 640px) { .wkstats { grid-template-columns: repeat(2, 1fr); } }
     .memolinks { display: flex; flex-direction: column; gap: 4px; margin: 0 0 10px; font-size: 12px; }
     .memolinks a { color: var(--accent); word-break: break-all; }
     .pane[hidden] { display: none; }
@@ -211,6 +222,12 @@
     .ttedit { margin-top: 10px; }
     .clspanel { margin-top: 12px; padding-top: 10px; border-top: 2px dashed var(--frame); font-size: 13px; }
     .clsbtns { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+    .tabset { margin-top: 12px; }
+    .tabset .ts-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 6px; }
+    .tabset .ts-head b { margin-right: auto; }
+    .files li .x { margin-left: auto; background: none; border: 0; color: var(--muted); cursor: pointer; font: inherit; padding: 0 4px; }
+    .ts-pick { margin-top: 8px; padding: 8px; background: var(--soft); box-shadow: 0 0 0 2px var(--frame); }
+    .ts-pick label { display: flex; gap: 6px; align-items: center; padding: 3px 0; font-size: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
     .drop { border: 2px dashed var(--frame); padding: 12px; text-align: center; font-size: 12px; color: var(--muted); }
     .drop.over { border-color: var(--accent); background: var(--soft); color: var(--ink); }
     .files { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 260px; overflow-y: auto; }
@@ -321,6 +338,7 @@
     <h1>🏠 Nook</h1>
     <span class="spacer"></span>
     <button class="btn hb" id="sum-open">🌙 まとめ</button>
+    <button class="btn hb" id="wk-open" title="1週間のふりかえり">📅 週</button>
     <span class="btn hb static">今日 <b id="today-min">0</b> 分</span>
     <button class="btn hb" id="shop-open" title="ごほうびショップ">🪙 <b id="points">0</b> ポイント</button>
     <button class="btn hb" id="set-open" title="Nookの設定">⚙ 設定</button>
@@ -599,6 +617,13 @@
               </div>
               <div class="drop" id="cls-drop">ここにファイルをドロップすると、この授業のフォルダに入るよ</div>
               <ul class="files" id="cls-files"></ul>
+              <div class="tabset">
+                <div class="ts-head"><b>🗂 タブセット</b>
+                  <button class="btn small" id="ts-add">＋ 開いてるタブから</button>
+                  <button class="btn small" id="ts-open">▶ ぜんぶ開く</button></div>
+                <ul class="files" id="ts-list"></ul>
+                <div class="ts-pick" id="ts-pick" hidden></div>
+              </div>
             </div>
             <div class="ttedit" id="tt-edit" hidden>
               <div class="muted" id="tt-edit-title"></div>
@@ -724,6 +749,31 @@
   </div>
 </div>
 
+<div class="sumwrap" id="wk" hidden>
+  <div class="sumbox px">
+    <img src="study/full2.png" class="sumgirl" alt="">
+    <div class="sumbody">
+      <div class="row-between"><h2 id="wk-title"></h2>
+        <div class="wknav"><button class="btn small" id="wk-prev" title="前の週">◀</button><button class="btn small" id="wk-next" title="次の週">▶</button><button class="btn small" id="wk-close">とじる</button></div></div>
+      <p class="sumline" id="wk-line"></p>
+      <h3>📊 数字で見ると</h3>
+      <div class="wkstats" id="wk-stats"></div>
+      <h3>📚 勉強した時間</h3>
+      <div class="bars" id="wk-bars"></div>
+      <p class="muted" id="wk-cmp"></p>
+      <h3>📓 日記の気分</h3>
+      <div class="wkmoods" id="wk-moods"></div>
+      <p class="wkdiary" id="wk-diary" hidden></p>
+      <div class="sumgrid">
+        <div><h3>✅ 終わったこと</h3><ul id="wk-done"></ul></div>
+        <div><h3>🎯 目標</h3><ul id="wk-goal"></ul></div>
+      </div>
+      <h3>✏️ ふりかえりメモ</h3>
+      <textarea id="wk-note" class="field" rows="3" placeholder="よかったこと、次の週にがんばりたいことなど"></textarea>
+    </div>
+  </div>
+</div>
+
 <script>
 'use strict';
 const $ = (id) => document.getElementById(id);
@@ -732,6 +782,9 @@ const $ = (id) => document.getElementById(id);
 // データ（Pixscope 本体に保存してもらう）
 // =====================================================
 const DEFAULT = {
+  weekNotes: {},                // 週のふりかえりメモ { '2026-12-21': '…' }（月曜の日付）
+  weekShown: '',
+  tabSets: {},                  // 授業ごとのタブセット { '授業名': [{ url, title }] }
   points: 0,
   owned: [],
   equip: [],
@@ -1668,6 +1721,7 @@ window.addEventListener('message', (e) => {
     sayL('memoClip', 4000);
   }
   if (Array.isArray(d.tasks)) { tasks = d.tasks; renderTasks(); }
+  if (Array.isArray(d.openTabs) && tsWaiting) { tsWaiting = false; showTsPick(d.openTabs); }
   if ('study' in d && !studyLoadedFromHost) {
     studyLoadedFromHost = true;
     // 本体にまだデータがないとき（はじめて）は、このページのデータをそのまま使う
@@ -2037,8 +2091,63 @@ function openClassPanel(key) {
   $('cls-name').textContent = c.name;
   $('cls-room').textContent = `${WD[w]}曜${p}限・${c.online ? '遠隔' : c.room || ''}`;
   loadClassFiles();
+  $('ts-pick').hidden = true; renderTabSet();
 }
 function closeClassPanel() { clsKey = null; $('cls').hidden = true; $('tt-hint').hidden = false; }
+// ---------- 授業ごとのタブセット ----------
+function tsName() { const c = S.timetable[clsKey]; return c ? c.name : ''; }
+function tsList() { if (!S.tabSets) S.tabSets = {}; return S.tabSets[tsName()] || []; }
+const tsHost = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+function renderTabSet() {
+  const ul = $('ts-list'); ul.textContent = '';
+  const list = tsList();
+  $('ts-open').disabled = !list.length;
+  if (!list.length) { ul.append(Object.assign(document.createElement('li'), { className: 'muted', textContent: 'Teamsや資料のページを入れておくと、授業のときまとめて開けるよ' })); return; }
+  list.forEach((t, i) => {
+    const li = document.createElement('li');
+    const x = Object.assign(document.createElement('button'), { className: 'x', textContent: '×', title: 'はずす' });
+    x.addEventListener('click', (e) => { e.stopPropagation(); list.splice(i, 1); S.tabSets[tsName()] = list; save(); renderTabSet(); });
+    li.append(Object.assign(document.createElement('span'), { textContent: '🔗' }),
+      Object.assign(document.createElement('span'), { className: 'fn', textContent: t.title || t.url, title: t.url }),
+      Object.assign(document.createElement('span'), { className: 'fd', textContent: tsHost(t.url) }), x);
+    li.addEventListener('click', () => window.postMessage({ type: 'pixscope-tabset', op: 'open', urls: [t.url] }, '*'));
+    ul.append(li);
+  });
+}
+let tsWaiting = false;
+$('ts-add').addEventListener('click', () => { tsWaiting = true; window.postMessage({ type: 'pixscope-tabset', op: 'list' }, '*'); setTimeout(() => { if (tsWaiting) { tsWaiting = false; showTsPick([]); } }, 1500); });
+$('ts-open').addEventListener('click', () => {
+  const list = tsList(); if (!list.length) return;
+  window.postMessage({ type: 'pixscope-tabset', op: 'open', urls: list.map((t) => t.url) }, '*');
+  say(`${tsName()}のタブ、開いておいたよ`, 'soft', 3500);
+});
+function showTsPick(open) {
+  const box = $('ts-pick'); box.textContent = ''; box.hidden = false;
+  const have = new Set(tsList().map((t) => t.url));
+  const cand = open.filter((t) => /^(https?|file):/.test(t.url));
+  if (!cand.length) {
+    box.append(Object.assign(document.createElement('div'), { className: 'muted', textContent: '入れられるタブが開いてないみたい' }));
+  }
+  const checks = [];
+  for (const t of cand) {
+    const lb = document.createElement('label');
+    const cb = Object.assign(document.createElement('input'), { type: 'checkbox', checked: !have.has(t.url), disabled: have.has(t.url) });
+    checks.push([cb, t]);
+    lb.append(cb, document.createTextNode((have.has(t.url) ? '（入れてある）' : '') + (t.title || t.url)));
+    lb.title = t.url; box.append(lb);
+  }
+  const row = Object.assign(document.createElement('div'), { className: 'btns' }); row.style.marginTop = '6px';
+  const ok = Object.assign(document.createElement('button'), { className: 'btn small main-btn', textContent: '入れる' });
+  const no = Object.assign(document.createElement('button'), { className: 'btn small', textContent: 'やめる' });
+  ok.disabled = !cand.length;
+  ok.addEventListener('click', () => {
+    const list = tsList();
+    for (const [cb, t] of checks) if (cb.checked && !cb.disabled) list.push({ url: t.url, title: (t.title || '').slice(0, 80) });
+    S.tabSets[tsName()] = list.slice(0, 12); save(); box.hidden = true; renderTabSet();
+  });
+  no.addEventListener('click', () => { box.hidden = true; });
+  row.append(ok, no); box.append(row);
+}
 const ICON = { pdf: '📕', ppt: '📙', pptx: '📙', doc: '📘', docx: '📘', xls: '📗', xlsx: '📗', csv: '📗', zip: '🗜', png: '🖼', jpg: '🖼', jpeg: '🖼', txt: '📄', py: '🐍', c: '💾', cpp: '💾', ino: '💾', m: '💾' };
 async function loadClassFiles() {
   const ul = $('cls-files'); ul.textContent = '';
@@ -2473,10 +2582,116 @@ $('set-close').addEventListener('click', () => { $('set').hidden = true; });
 $('set').addEventListener('click', (e) => { if (e.target === $('set')) $('set').hidden = true; });
 
 $('sum-close').addEventListener('click', () => { $('sum').hidden = true; });
+
+// =====================================================
+// 週のふりかえり（月曜〜日曜）
+// =====================================================
+let wkMon = '';
+const wkHm = (m) => (m >= 60 ? `${Math.floor(m / 60)}時間${m % 60 ? (m % 60) + '分' : ''}` : `${m}分`);
+function openWeekly(mon) {
+  wkMon = mon || mondayOf(today());
+  const days = [...Array(7)].map((_, i) => addDays(wkMon, i));
+  const k = today();
+  const sun = days[6];
+  $('wk-title').textContent = `${md(wkMon)}〜${md(sun)} の1週間`;
+  $('wk-next').disabled = sun >= k;
+  // 勉強時間
+  const mins = days.map((d) => S.log[d] || 0);
+  const total = mins.reduce((a, b) => a + b, 0);
+  const prev = [...Array(7)].map((_, i) => S.log[addDays(wkMon, i - 7)] || 0).reduce((a, b) => a + b, 0);
+  const studyDays = mins.filter((m) => m > 0).length;
+  const bars = $('wk-bars'); bars.textContent = '';
+  const max = Math.max(60, ...mins);
+  days.forEach((d, i) => {
+    const b = document.createElement('div'); b.className = 'b' + (d === k ? ' today' : '');
+    b.append(Object.assign(document.createElement('span'), { className: 'v', textContent: mins[i] ? mins[i] + '分' : '' }));
+    const bar = document.createElement('div'); bar.className = 'bar'; bar.style.height = Math.round((mins[i] / max) * 80) + '%';
+    b.append(bar, Object.assign(document.createElement('span'), { textContent: WD[parseYmd(d).getDay()] }));
+    bars.append(b);
+  });
+  $('wk-cmp').textContent = prev ? `先週は ${wkHm(prev)}` : '';
+  // 終わったこと
+  const done = days.flatMap((d) => (S.doneLog[d] || []).map((t) => [d, t]));
+  const g = G();
+  const goalDone = g ? g.weeks.flatMap((w) => w.items).filter((i) => i.done && i.doneOn >= wkMon && i.doneOn <= sun) : [];
+  const ul = $('wk-done'); ul.textContent = '';
+  for (const [d, t] of done.slice(0, 12)) ul.append(li(`${md(d)} ${t}`));
+  for (const i of goalDone.slice(0, 8)) ul.append(li(`🎯 ${i.text}`));
+  if (!done.length && !goalDone.length) ul.append(li('今週は記録がないみたい'));
+  // 目標
+  const gl = $('wk-goal'); gl.textContent = '';
+  if (g) {
+    const wk = g.weeks.find((w) => w.start <= sun && endOf(w) >= wkMon);
+    if (wk) {
+      const n = wk.items.filter((i) => i.done).length;
+      gl.append(li(`${g.title}：${n} / ${wk.items.length} こ`));
+      for (const i of wk.items.filter((x) => !x.done).slice(0, 5)) gl.append(li(`・${i.text}`));
+    } else gl.append(li(`${g.title}：この週の予定はなかったよ`));
+  } else gl.append(li('目標はまだないよ'));
+  // まちがいノート
+  const newMis = (S.mistakes || []).filter((m) => m.created >= wkMon && m.created <= sun).length;
+  const rv = days.reduce((a, d) => a + ((S.reviewLog || {})[d] ? (S.reviewLog[d].right || 0) + (S.reviewLog[d].wrong || 0) : 0), 0);
+  // 数字
+  const diaryDays = days.filter((d) => S.diary[d] && (S.diary[d].text || S.diary[d].mood)).length;
+  const st = $('wk-stats'); st.textContent = '';
+  for (const [v, l] of [[wkHm(total), '勉強した時間'], [`${studyDays}日`, '勉強した日'], [`${done.length + goalDone.length}こ`, '終わったこと'], [`${diaryDays}日`, '日記を書いた日']]) {
+    const d = document.createElement('div'); d.append(Object.assign(document.createElement('b'), { textContent: v }), l); st.append(d);
+  }
+  if (newMis || rv) {
+    const d = document.createElement('div'); d.style.gridColumn = '1 / -1';
+    d.textContent = `まちがいノート：新しく ${newMis}こ・復習 ${rv}回`;
+    st.append(d);
+  }
+  // 日記の気分
+  const mo = $('wk-moods'); mo.textContent = ''; $('wk-diary').hidden = true;
+  days.forEach((d) => {
+    const e = S.diary[d];
+    const box = document.createElement('div');
+    const has = e && (e.text || e.mood);
+    box.className = 'd' + (has ? '' : ' none');
+    box.append(Object.assign(document.createElement('b'), { textContent: (e && e.mood) || (has ? '📝' : '') }), `${WD[parseYmd(d).getDay()]} ${md(d)}`);
+    if (has) box.addEventListener('click', () => {
+      const on = box.classList.contains('on');
+      mo.querySelectorAll('.d').forEach((x) => x.classList.remove('on'));
+      const p = $('wk-diary');
+      if (on) { p.hidden = true; return; }
+      box.classList.add('on'); p.hidden = false; p.textContent = e.text || '（気分だけ）';
+    });
+    mo.append(box);
+  });
+  // あの子のひとこと
+  const moods = days.map((d) => S.diary[d] && S.diary[d].mood).filter(Boolean);
+  const sad = moods.filter((m) => m === '😟' || m === '😢').length;
+  let line;
+  if (sad >= 3) line = 'ちょっとしんどい週だったかな。無理しないで、ゆっくり休もうね';
+  else if (total >= 600) line = `今週は${wkHm(total)}も。すごくがんばったね。ちゃんと休んでね`;
+  else if (total > prev && prev) line = `先週より${wkHm(total - prev)}多くできたね。いい流れだよ`;
+  else if (studyDays >= 5) line = `${studyDays}日も机に向かえたね。続けられてるの、えらいよ`;
+  else if (total > 0) line = `今週は${wkHm(total)}。少しずつでも、ちゃんと進んでるよ`;
+  else line = '今週はおやすみの週だったね。来週、ちょっとずつ始めよう';
+  $('wk-line').textContent = line;
+  $('wk-note').value = (S.weekNotes || {})[wkMon] || '';
+  $('wk').hidden = false;
+}
+$('wk-open').addEventListener('click', () => openWeekly());
+$('wk-close').addEventListener('click', () => { $('wk').hidden = true; });
+$('wk-prev').addEventListener('click', () => openWeekly(addDays(wkMon, -7)));
+$('wk-next').addEventListener('click', () => openWeekly(addDays(wkMon, 7)));
+$('wk-note').addEventListener('input', () => {
+  S.weekNotes = S.weekNotes || {};
+  const v = $('wk-note').value;
+  if (v.trim()) S.weekNotes[wkMon] = v; else delete S.weekNotes[wkMon];
+  save();
+});
 $('sum').addEventListener('click', (e) => { if (e.target === $('sum')) $('sum').hidden = true; });
 // 夜8時をすぎたら、1日1回だけ自動で出す（タイマー中はじゃましない）
 setInterval(() => {
-  if (new Date().getHours() >= 20 && S.sumShown !== today() && !isStudying() && document.visibilityState === 'visible' && studyLoadedFromHost) openSummary();
+  if (new Date().getHours() >= 20 && !isStudying() && document.visibilityState === 'visible' && studyLoadedFromHost) {
+    // 日曜の夜は週のふりかえり、ほかの日は今日のまとめ
+    const wkKey = mondayOf(today());
+    if (new Date().getDay() === 0 && S.weekShown !== wkKey && $('wk').hidden && $('sum').hidden) { S.weekShown = wkKey; save(); openWeekly(wkKey); }
+    else if (S.sumShown !== today() && $('wk').hidden) openSummary();
+  }
 }, 60000);
 
 // =====================================================
@@ -3288,6 +3503,6 @@ setTimeout(async () => {
 </script>
 <script src="config.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="phone.js?v=2"></script>
+<script src="phone.js?v=3"></script>
 </body>
 </html>

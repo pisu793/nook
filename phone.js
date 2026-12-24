@@ -104,7 +104,11 @@
       const result = /^ai/.test(d.op) ? { error: 'AIにたのむのは、PCのPixscopeでできるよ' } : null;
       window.postMessage({ type: 'pixscope-room-fs-res', reqId: d.reqId, result }, '*');
     }
-    if (d.type === 'pixscope-open-settings' || d.type === 'pixscope-open-study') {}
+    if (d.type === 'pixscope-tabset') {
+      // スマホではPCのタブは読めないので、開くだけ（1こずつ）
+      if (d.op === 'list') post({ openTabs: [] });
+      if (d.op === 'open' && Array.isArray(d.urls) && d.urls[0] && /^https?:/.test(d.urls[0])) window.open(d.urls[0], '_blank');
+    }
   });
 
   // ---------- 課題 ----------
