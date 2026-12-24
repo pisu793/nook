@@ -764,7 +764,8 @@ function save() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     try { localStorage.setItem('study', JSON.stringify(S)); } catch {}
-    window.postMessage({ type: 'pixscope-study-save', data: S }, '*');
+    // 本体（Pixscope）からデータをもらう前に送ると、古いデータで上書きしちゃうので送らない
+    if (studyLoadedFromHost) window.postMessage({ type: 'pixscope-study-save', data: S }, '*');
   }, 500);
 }
 function today() {
@@ -1667,9 +1668,11 @@ window.addEventListener('message', (e) => {
     sayL('memoClip', 4000);
   }
   if (Array.isArray(d.tasks)) { tasks = d.tasks; renderTasks(); }
-  if (d.study && !studyLoadedFromHost) {
+  if ('study' in d && !studyLoadedFromHost) {
     studyLoadedFromHost = true;
-    S = Object.assign({}, DEFAULT, d.study);
+    // 本体にまだデータがないとき（はじめて）は、このページのデータをそのまま使う
+    if (d.study) S = Object.assign({}, DEFAULT, d.study);
+    else save();
     for (const k of ['focus', 'short', 'long']) $('s-' + k).value = S.settings[k];
     if (!P.running) resetPomo(P.phase);
     seedTimetable(); seedPortal(); seedPortal2(); seedDecor(); seedStart(); checkParty(true);
@@ -3285,6 +3288,6 @@ setTimeout(async () => {
 </script>
 <script src="config.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="phone.js"></script>
+<script src="phone.js?v=2"></script>
 </body>
 </html>

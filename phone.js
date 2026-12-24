@@ -226,6 +226,13 @@
     for (const k of new Set([...Object.keys(lv), ...Object.keys(rv)])) {
       const lt = lf[k] != null ? lf[k] : 0;
       const rt = rf[k] != null ? rf[k] : rbase;
+      if (k === 'diary' && lv[k] && rv[k] && typeof lv[k] === 'object' && typeof rv[k] === 'object') {
+        // 日記は日付ごとにまぜる（どっちかにしかない日も残す。同じ日は新しいほう）
+        const [a, b] = lt >= rt ? [rv[k], lv[k]] : [lv[k], rv[k]];
+        value[k] = Object.assign({}, a, b);
+        f[k] = Math.max(lt, rt);
+        continue;
+      }
       if (k in lv && (!(k in rv) || lt >= rt)) {
         value[k] = lv[k];
         f[k] = lt;
